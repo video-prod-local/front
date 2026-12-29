@@ -1,3 +1,25 @@
+export interface EngineAutotune {
+  hardware: {
+    vramBudgetGb: number;
+    ramTotalGb: number;
+    ramAvailGb: number;
+    cpuCores: number;
+    platform: string;
+    device: string;
+    engineMode: string;
+  };
+  suggestions: {
+    quantization: 'auto' | '8' | '4';
+    videoDurationSec: number;
+    videoResolution: string;
+    audioModel: string;
+    audioModelQuality: string;
+    visionModel?: string;
+    contextTokens: number;
+  };
+  note: string;
+}
+
 export interface EngineStatus {
   version: string;
   environment: string;

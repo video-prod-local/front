@@ -18,7 +18,14 @@ const STATUS: Record<JobRecord['status'], { label: string; tone: BadgeTone }> = 
   cancelled: { label: 'Cancelado', tone: 'neutral' },
 };
 
-const TYPE: Record<JobRecord['type'], string> = { workflow: 'Fluxo', scene: 'Cena', generation: 'Take', model_install: 'Modelo' };
+const TYPE: Record<JobRecord['type'], string> = {
+  workflow: 'Fluxo',
+  scene: 'Cena',
+  generation: 'Take',
+  model_install: 'Modelo',
+  reference_analyze: 'Referência',
+  editor_export: 'Editor (exportação)',
+};
 
 function describeResult(job: JobRecord): string | null {
   if (job.error) return `${job.error.code}: ${job.error.message}`;

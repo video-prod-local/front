@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowLeft, Check, Clapperboard, FileText, Image as ImageIcon, Play, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, Check, Clapperboard, FileText, Image as ImageIcon, Play, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { jobApi } from '../../../services/jobApi.ts';
 import { projectApi } from '../../../services/projectApi.ts';
 import { toApiError } from '../../../services/apiClient.ts';
@@ -105,14 +105,18 @@ export default function ProjectWorkspacePage() {
   }, [activeJob, projectId, queryClient]);
 
   const runMutation = useMutation({
-    mutationFn: () => projectApi.run(projectId),
-    onSuccess: (result) => {
+    mutationFn: (payload: { autoApprove?: boolean } = {}) => projectApi.run(projectId, payload),
+    onSuccess: (result, payload) => {
       hadActiveJob.current = true;
       queryClient.setQueryData(['project', projectId], result.project);
       void queryClient.invalidateQueries({ queryKey: ['project', projectId, 'jobs'] });
       void queryClient.invalidateQueries({ queryKey: ['projects'] });
       void queryClient.invalidateQueries({ queryKey: ['jobs'] });
-      toast.success('Fluxo enfileirado — acompanhe o progresso aqui.');
+      toast.success(
+        payload?.autoApprove
+          ? 'Modo Diretor: fluxo automático enfileirado — roteiro, keyframes, render, QA, montagem e gates são aprovados sozinhos até o vídeo final.'
+          : 'Fluxo enfileirado — acompanhe o progresso aqui.',
+      );
     },
     onError: (error) => toast.error(toApiError(error).message),
   });
@@ -217,9 +221,19 @@ export default function ProjectWorkspacePage() {
                 <ShieldCheck className="size-4" aria-hidden="true" /> Revisar e aprovar
               </Button>
             ) : (
-              <Button onClick={() => runMutation.mutate()} loading={runMutation.isPending} title="Executar o fluxo interno (briefing → roteiro → keyframes → render → montagem), parando nos gates de aprovação">
-                <Play className="size-4" aria-hidden="true" /> Executar fluxo
-              </Button>
+              <>
+                <Button onClick={() => runMutation.mutate({})} loading={runMutation.isPending} title="Executar o fluxo interno (briefing → roteiro → keyframes → render → montagem), parando nos gates de aprovação">
+                  <Play className="size-4" aria-hidden="true" /> Executar fluxo
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => runMutation.mutate({ autoApprove: true })}
+                  loading={runMutation.isPending}
+                  title="Modo Diretor automático: gera roteiro, keyframes, render, QA e montagem e aprova os gates sozinho até o vídeo final (use quando quiser o fluxo de ponta a ponta sem revisar cada etapa)"
+                >
+                  <Sparkles className="size-4" aria-hidden="true" /> Modo Diretor
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -268,7 +282,7 @@ export default function ProjectWorkspacePage() {
           ) : null}
 
           {activeTab === 'context' ? <ContextVaultTab project={project} /> : null}
-          {activeTab === 'scenes' ? <ScenesTab project={project} onRun={() => runMutation.mutate()} running={runMutation.isPending} /> : null}
+          {activeTab === 'scenes' ? <ScenesTab project={project} onRun={() => runMutation.mutate({})} running={runMutation.isPending} /> : null}
           {activeTab === 'approvals' ? <ApprovalsTab project={project} /> : null}
           {activeTab === 'jobs' ? (
             <ProjectJobsTab

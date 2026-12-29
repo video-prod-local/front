@@ -95,7 +95,7 @@ export const projectApi = {
   rerunScene(projectId: string, sceneId: string, stage: 'keyframe' | 'render'): Promise<RunProjectResult> {
     return postData<RunProjectResult>(`/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/rerun`, { stage });
   },
-  run(projectId: string, payload: { force?: boolean; fromNodeId?: string } = {}): Promise<RunProjectResult> {
+  run(projectId: string, payload: { force?: boolean; fromNodeId?: string; autoApprove?: boolean } = {}): Promise<RunProjectResult> {
     return postData<RunProjectResult>(`/projects/${encodeURIComponent(projectId)}/run`, payload);
   },
   approveGate(projectId: string, gate: GateKey, note?: string): Promise<ProjectView> {

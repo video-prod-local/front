@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Cpu, FolderKanban, LayoutDashboard, Library, ListChecks, Menu, Sparkles, X } from 'lucide-react';
+import { Cpu, Film, FolderKanban, LayoutDashboard, Library, ListChecks, Menu, Settings, Sparkles, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Logo from '../components/Logo.tsx';
 import EngineBadge from '../components/EngineBadge.tsx';
@@ -18,6 +18,7 @@ const NAV_SECTIONS: Array<{ label: string; items: NavItem[] }> = [
     label: 'Criar',
     items: [
       { label: 'Gerar', icon: Sparkles, to: '/generate' },
+      { label: 'Editor', icon: Film, to: '/editor' },
       { label: 'Biblioteca', icon: Library, to: '/library' },
     ],
   },
@@ -33,17 +34,20 @@ const NAV_SECTIONS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { label: 'Fila de jobs', icon: ListChecks, to: '/jobs' },
       { label: 'Motor', icon: Cpu, to: '/engine' },
+      { label: 'Configurações', icon: Settings, to: '/settings' },
     ],
   },
 ];
 
 const TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/generate/, title: 'Gerar' },
+  { match: /^\/editor/, title: 'Editor' },
   { match: /^\/library/, title: 'Biblioteca' },
   { match: /^\/dashboard/, title: 'Dashboard' },
   { match: /^\/projects/, title: 'Projetos' },
   { match: /^\/jobs/, title: 'Fila de jobs' },
   { match: /^\/engine/, title: 'Motor' },
+  { match: /^\/settings/, title: 'Configurações' },
 ];
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {

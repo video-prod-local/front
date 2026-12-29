@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, Briefcase, Palette, Plus, Save, RotateCcw, Trash2, UserRound, X } from 'lucide-react';
+import { AlertTriangle, BookmarkPlus, Briefcase, Palette, Plus, Save, RotateCcw, Trash2, UserRound, X } from 'lucide-react';
 import type { AspectRatio, ContextDraft, ProjectView } from '../../../types/project.ts';
 import { projectApi } from '../../../services/projectApi.ts';
+import { characterApi } from '../../../services/characterApi.ts';
 import { toApiError } from '../../../services/apiClient.ts';
 import { AspectRatioPicker } from '../../../components/ui/AspectRatioPicker.tsx';
 import { Button } from '../../../components/ui/Button.tsx';
@@ -69,6 +70,23 @@ export function ContextVaultTab({ project }: { project: ProjectView }) {
   const [snapshot, setSnapshot] = useState(() => JSON.stringify(fromProject(project)));
   const [restrictionInput, setRestrictionInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [importCharacterId, setImportCharacterId] = useState('');
+
+  const charactersQuery = useQuery({
+    queryKey: ['characters'],
+    queryFn: () => characterApi.list(),
+    staleTime: 15_000,
+  });
+  const savedCharacters = charactersQuery.data?.items ?? [];
+
+  const saveCharacterMutation = useMutation({
+    mutationFn: (payload: { name: string; description: string }) => characterApi.create(payload),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ['characters'] });
+      toast.success(`Personagem “${created.name}” salvo na biblioteca global.`);
+    },
+    onError: (error) => toast.error(toApiError(error).message),
+  });
 
   useEffect(() => {
     const next = fromProject(project);
@@ -293,12 +311,44 @@ export function ContextVaultTab({ project }: { project: ProjectView }) {
         <Card className="p-4">
           <CardHeader
             title="Personagens"
-            description="Quem aparece nas cenas (nome e descrição)."
+            description="Quem aparece nas cenas (nome e descrição). Salve na biblioteca global para reutilizar em outros projetos."
             icon={<UserRound className="size-4" aria-hidden="true" />}
             action={
-              <Button size="sm" variant="secondary" onClick={() => update('characters', [...form.characters, { name: '', description: '' }])}>
-                <Plus className="size-3.5" aria-hidden="true" /> Adicionar
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                {savedCharacters.length > 0 ? (
+                  <>
+                    <label htmlFor="import-character" className="sr-only">
+                      Importar personagem da biblioteca
+                    </label>
+                    <select
+                      id="import-character"
+                      value={importCharacterId}
+                      onChange={(event) => {
+                        const chosen = savedCharacters.find((item) => item.characterId === event.target.value);
+                        setImportCharacterId('');
+                        if (!chosen) return;
+                        if (form.characters.some((item) => item.name.trim().toLowerCase() === chosen.name.trim().toLowerCase())) {
+                          toast.message(`“${chosen.name}” já está neste projeto.`);
+                          return;
+                        }
+                        update('characters', [...form.characters, { name: chosen.name, description: chosen.description }]);
+                        toast.success(`Personagem “${chosen.name}” importado da biblioteca.`);
+                      }}
+                      className="h-8 max-w-[150px] rounded-lg border border-line-strong bg-surface-2 px-2 text-[11px] text-ink focus:border-primary focus:outline-none"
+                    >
+                      <option value="">Importar da biblioteca…</option>
+                      {savedCharacters.map((item) => (
+                        <option key={item.characterId} value={item.characterId}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : null}
+                <Button size="sm" variant="secondary" onClick={() => update('characters', [...form.characters, { name: '', description: '' }])}>
+                  <Plus className="size-3.5" aria-hidden="true" /> Adicionar
+                </Button>
+              </div>
             }
           />
           <div className="mt-3 space-y-2">
@@ -318,6 +368,16 @@ export function ContextVaultTab({ project }: { project: ProjectView }) {
                     aria-label={`Nome do personagem ${index + 1}`}
                     className="h-9 flex-1 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-sm text-ink placeholder:text-faint focus:border-primary focus:outline-none"
                   />
+                  <button
+                    type="button"
+                    aria-label={`Salvar personagem ${index + 1} na biblioteca global`}
+                    title="Salvar na biblioteca global de personagens"
+                    disabled={character.name.trim() === '' || saveCharacterMutation.isPending}
+                    onClick={() => saveCharacterMutation.mutate({ name: character.name.trim(), description: character.description.trim() })}
+                    className="rounded-lg p-2 text-faint transition-colors hover:bg-primary-soft hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <BookmarkPlus className="size-4" aria-hidden="true" />
+                  </button>
                   <button
                     type="button"
                     aria-label={`Remover personagem ${index + 1}`}

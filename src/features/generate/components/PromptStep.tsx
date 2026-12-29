@@ -1,4 +1,4 @@
-import { ChevronDown, Dices, RotateCcw } from 'lucide-react';
+import { ChevronDown, Dices, RotateCcw, Sparkles } from 'lucide-react';
 import type { ParamSpec } from '../../../types/catalog.ts';
 import { cn } from '../../../utils/cn.ts';
 import { AUDIO_BASIC_PARAMS, AUDIO_EXTRA_PARAMS } from '../../../utils/audio.ts';
@@ -38,7 +38,11 @@ export function PromptStep({
   onChangeAudioParam,
   onChangePrompt,
   onChangeNegative,
+  enhancing = false,
+  onEnhance,
 }: {
+  enhancing?: boolean;
+  onEnhance?: () => void;
   prompt: string;
   negativePrompt: string;
   maxChars: number;
@@ -91,9 +95,27 @@ export function PromptStep({
               <span className="text-[10px] text-faint">opcional neste modo</span>
             )}
           </label>
-          <button type="button" onClick={fillExample} className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
-            <Dices className="size-3.5" aria-hidden="true" /> Usar exemplo
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {onEnhance ? (
+              <button
+                type="button"
+                onClick={onEnhance}
+                disabled={enhancing || prompt.trim() === ''}
+                title={
+                  audioMode
+                    ? 'Reescreve o texto com pontuação expressiva (LLM local; nuvem só se você configurou uma chave; senão, ajuste automático)'
+                    : 'Reescreve o prompt com mais detalhes visuais (LLM local; nuvem só se você configurou uma chave; senão, sugestão automática)'
+                }
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Sparkles className={cn('size-3.5', enhancing && 'animate-pulse')} aria-hidden="true" />
+                {enhancing ? 'Melhorando…' : audioMode ? 'Melhorar texto' : 'Melhorar prompt'}
+              </button>
+            ) : null}
+            <button type="button" onClick={fillExample} className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+              <Dices className="size-3.5" aria-hidden="true" /> Usar exemplo
+            </button>
+          </div>
         </div>
         <textarea
           id="prompt-box"

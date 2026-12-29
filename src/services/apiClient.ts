@@ -53,6 +53,16 @@ export async function postData<T>(url: string, body: unknown, config?: AxiosRequ
   return response.data.data;
 }
 
+export async function putData<T>(url: string, body: unknown, config?: AxiosRequestConfig): Promise<T> {
+  const response = await apiClient.put<Envelope<T>>(url, body, config);
+  return response.data.data;
+}
+
+export async function patchData<T>(url: string, body: unknown, config?: AxiosRequestConfig): Promise<T> {
+  const response = await apiClient.patch<Envelope<T>>(url, body, config);
+  return response.data.data;
+}
+
 export async function deleteData<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
   const response = await apiClient.delete<Envelope<T>>(url, config);
   return response.data.data;

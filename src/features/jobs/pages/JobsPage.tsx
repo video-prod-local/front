@@ -39,6 +39,8 @@ const TYPE_LABEL: Record<JobRecord['type'], string> = {
   workflow: 'Fluxo',
   scene: 'Cena',
   model_install: 'Modelo',
+  reference_analyze: 'Referência',
+  editor_export: 'Editor (exportação)',
 };
 
 export default function JobsPage() {

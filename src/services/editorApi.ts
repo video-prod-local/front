@@ -1,0 +1,24 @@
+import { deleteData, getData, patchData, postData } from './apiClient.ts';
+import type { EditorCreatePayload, EditorProjectView, EditorUpdatePayload } from '../types/editor.ts';
+import type { JobRecord } from '../types/job.ts';
+
+export const editorApi = {
+  list(): Promise<{ items: EditorProjectView[] }> {
+    return getData<{ items: EditorProjectView[] }>('/editor');
+  },
+  create(payload: EditorCreatePayload): Promise<EditorProjectView> {
+    return postData<EditorProjectView>('/editor', payload);
+  },
+  get(editorProjectId: string): Promise<EditorProjectView> {
+    return getData<EditorProjectView>(`/editor/${encodeURIComponent(editorProjectId)}`);
+  },
+  update(editorProjectId: string, payload: EditorUpdatePayload): Promise<EditorProjectView> {
+    return patchData<EditorProjectView>(`/editor/${encodeURIComponent(editorProjectId)}`, payload);
+  },
+  remove(editorProjectId: string): Promise<{ editorProjectId: string; deleted: true }> {
+    return deleteData<{ editorProjectId: string; deleted: true }>(`/editor/${encodeURIComponent(editorProjectId)}`);
+  },
+  exportVideo(editorProjectId: string): Promise<{ job: JobRecord; editorProject: EditorProjectView }> {
+    return postData<{ job: JobRecord; editorProject: EditorProjectView }>(`/editor/${encodeURIComponent(editorProjectId)}/export`, {});
+  },
+};

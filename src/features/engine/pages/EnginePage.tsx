@@ -8,6 +8,7 @@ import { Button } from '../../../components/ui/Button.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
 import { ModelHub } from '../components/ModelHub.tsx';
 import { ModelRuntimePanel } from '../components/ModelRuntimePanel.tsx';
+import { AutotuneCard } from '../components/AutotuneCard.tsx';
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -82,6 +83,8 @@ export default function EnginePage() {
         </div>
       ) : null}
 
+      <AutotuneCard />
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card className="p-4">
           <CardHeader
@@ -112,6 +115,8 @@ export default function EnginePage() {
             <Row label="Python (RUNTIME_PYTHON)" value={status.runtime.python} />
             <Row label="Script de imagem" value={status.runtime.script} />
             <Row label="Script de áudio (narração)" value={status.runtime.audioScript} />
+            <Row label="Script de LLM (roteiro/QA)" value={status.llm.script ?? 'runtime/estudio_llm.py'} />
+            <Row label="Script de visão (referências)" value={status.vlm?.script ?? 'runtime/estudio_vlm.py'} />
             <Row label="Bibliotecas (RUNTIME_LIBS_DIR)" value={status.runtime.libsDir} />
             <Row label="Dispositivo" value={status.runtime.device === 'auto' ? 'auto (DirectML → CPU)' : status.runtime.device} />
             <Row
@@ -209,7 +214,8 @@ export default function EnginePage() {
           <div className="mt-3 divide-y divide-line">
             <Row label="Banco (JSON)" value={status.storage.dataFile} />
             <Row label="Storage" value={status.storage.dir} />
-            <Row label="Upload máx." value={`${status.limits.uploadMaxImageMb} MB`} />
+            <Row label="Upload máx. (imagem)" value={`${status.limits.uploadMaxImageMb} MB`} />
+            <Row label="Upload máx. (vídeo/áudio)" value={`${status.limits.uploadMaxVideoMb ?? 120} MB`} />
             <Row label="Takes ativos máx." value={String(status.limits.queueMaxActivePerUser)} />
           </div>
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-faint">
@@ -225,6 +231,7 @@ export default function EnginePage() {
             <Row label="Modelos instalados / instaláveis" value={`${status.hub.installed}/${status.hub.total}`} />
             <Row label="LLM" value={`${status.llm.mode} · ${status.llm.model}`} />
             <Row label="QA" value={status.qa.mode} />
+            <Row label="Visão (referências)" value={`${status.vlm?.model ?? 'smolvlm-256m-instruct'} · ${status.vlm?.maxFrames ?? 3} quadro(s) por vídeo`} />
           </div>
           <p className="mt-2 text-[11px] text-muted">{status.hub.note}</p>
         </Card>

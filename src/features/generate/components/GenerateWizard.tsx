@@ -7,6 +7,7 @@ import type { CatalogModel, GenerationKind } from '../../../types/catalog.ts';
 import type { AssetView } from '../../../types/asset.ts';
 import type { GenerationCreatePayload } from '../../../types/generation.ts';
 import { catalogApi } from '../../../services/catalogApi.ts';
+import { llmApi } from '../../../services/llmApi.ts';
 import { toApiError } from '../../../services/apiClient.ts';
 import { useEngineStatus } from '../../../hooks/useEngineStatus.ts';
 import { useGenerationDraft } from '../../../stores/generationDraftStore.ts';
@@ -22,6 +23,7 @@ import { ModelStep } from './ModelStep.tsx';
 import { ReferenceStep } from './ReferenceStep.tsx';
 import { PromptStep } from './PromptStep.tsx';
 import { GenerateSummary } from './GenerateSummary.tsx';
+import { RecipeBar } from './RecipeBar.tsx';
 
 const LICENSE_LABELS: Record<CatalogModel['licenseTier'], string> = {
   open_permissive: 'Aberta (uso comercial)',
@@ -215,6 +217,7 @@ export function GenerateWizard({
   const [notice, setNotice] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [detailModel, setDetailModel] = useState<CatalogModel | null>(null);
+  const [enhancing, setEnhancing] = useState(false);
 
   const modelsQuery = useQuery({
     queryKey: ['catalog', 'models', kind],
@@ -413,6 +416,22 @@ export function GenerateWizard({
     draft.setMediaRole(role, null);
   };
 
+  // "Melhorar prompt" (Maestro-like): LLM local → nuvem (se houver chave) → template.
+  const handleEnhance = async () => {
+    const base = draft.prompt.trim();
+    if (!base || enhancing) return;
+    setEnhancing(true);
+    try {
+      const result = await llmApi.enhance({ kind, prompt: base.slice(0, 3000), ...(selectedModel ? { modelId: selectedModel.id } : {}) });
+      draft.setPrompt(result.enhanced.slice(0, maxChars));
+      toast.success(result.note);
+    } catch (error) {
+      toast.error(toApiError(error).message);
+    } finally {
+      setEnhancing(false);
+    }
+  };
+
   const handleSubmit = () => {
     if (disabledReason || !selectedModel || (!isAudio && !mode)) return;
     let params: Record<string, unknown>;
@@ -464,6 +483,7 @@ export function GenerateWizard({
   return (
     <div className="space-y-3">
       <Card className="overflow-hidden">
+        <RecipeBar modelId={selectedModel?.id ?? null} />
         <StepSection step={1} title="O que você quer criar?" hint="Escolha o tipo de geração — dá para trocar depois.">
           <TypeCards kind={kind} onChange={changeKind} />
         </StepSection>
@@ -549,6 +569,8 @@ export function GenerateWizard({
             onChangeAudioParam={draft.setAudioParam}
             onChangePrompt={draft.setPrompt}
             onChangeNegative={draft.setNegativePrompt}
+            enhancing={enhancing}
+            onEnhance={() => void handleEnhance()}
           />
         </StepSection>
 
