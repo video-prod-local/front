@@ -44,11 +44,12 @@ export function PromptStep({
 }) {
   const overLimit = prompt.length > maxChars;
   const supportsQuantization = Boolean(quantizationSpec);
+  const quantizationValue = advanced.quantization ?? '';
   const advancedCount =
     (negativePrompt.trim() && supportsNegative ? 1 : 0) +
     (advanced.seed.trim() ? 1 : 0) +
     (advanced.steps.trim() ? 1 : 0) +
-    (advanced.quantization.trim() ? 1 : 0);
+    (supportsQuantization && quantizationValue.trim() ? 1 : 0);
 
   const fillExample = () => {
     const next = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)] ?? EXAMPLES[0] ?? '';
@@ -171,7 +172,7 @@ export function PromptStep({
                 </label>
                 <select
                   id="quantization-select"
-                  value={advanced.quantization}
+                  value={quantizationValue}
                   onChange={(event) => onChangeAdvanced({ quantization: event.target.value })}
                   className="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-3 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
                 >

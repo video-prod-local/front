@@ -240,7 +240,8 @@ export function GenerateWizard({
     if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
     if (paramSpecs.has('steps') && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
     if (paramSpecs.has('seed') && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
-    if (paramSpecs.has('quantization') && draft.advanced.quantization.trim() !== '') params['quantization'] = draft.advanced.quantization;
+    const quantization = (draft.advanced.quantization ?? '').trim();
+    if (paramSpecs.has('quantization') && quantization !== '') params['quantization'] = quantization;
     return params;
   }, [
     format.aspectRatio,
@@ -372,7 +373,8 @@ export function GenerateWizard({
     if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
     if (supportsSteps && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
     if (supportsSeed && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
-    if (quantizationSpec && draft.advanced.quantization.trim() !== '') params['quantization'] = draft.advanced.quantization;
+    const quantization = (draft.advanced.quantization ?? '').trim();
+    if (quantizationSpec && quantization !== '') params['quantization'] = quantization;
     const media = effectiveRoles.map((role) => ({ role, assetId: draft.media[role] as string }));
     const payload: GenerationCreatePayload = {
       kind,

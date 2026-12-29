@@ -73,6 +73,19 @@ export const useGenerationDraft = create<DraftState>()(
     {
       name: 'estudio-generate-draft',
       version: 2,
+      // Mantém o rascunho salvo da versão 1 (sem quantization) em vez de descartá-lo.
+      migrate: (persistedState) => {
+        const base = (persistedState ?? {}) as Partial<DraftState>;
+        const advanced = (base.advanced ?? {}) as Partial<DraftState['advanced']>;
+        return {
+          ...base,
+          advanced: {
+            seed: advanced.seed ?? '',
+            steps: advanced.steps ?? '',
+            quantization: advanced.quantization ?? '',
+          },
+        } as DraftState;
+      },
       partialize: (state) => ({
         kind: state.kind,
         formatByKind: state.formatByKind,
