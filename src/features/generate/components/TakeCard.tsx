@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
+  AudioLines,
   Ban,
   Copy,
   Download,
@@ -105,8 +106,8 @@ export function TakeCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-ink">{gen.modelName}</span>
-            <Badge tone={gen.kind === 'video' ? 'info' : 'primary'} className="uppercase">
-              {gen.kind === 'video' ? 'Vídeo' : 'Imagem'}
+            <Badge tone={gen.kind === 'video' ? 'info' : gen.kind === 'audio' ? 'accent' : 'primary'} className="uppercase">
+              {gen.kind === 'video' ? 'Vídeo' : gen.kind === 'audio' ? 'Áudio' : 'Imagem'}
             </Badge>
           </div>
           <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-faint">
@@ -188,6 +189,13 @@ export function TakeCard({
             <div key={asset.assetId} className="relative overflow-hidden rounded-xl border border-line bg-black">
               {asset.mediaKind === 'video' ? (
                 <video controls preload="metadata" playsInline src={asset.url} className="max-h-[340px] w-full bg-black" />
+              ) : asset.mediaKind === 'audio' ? (
+                <div className="flex items-center gap-2.5 bg-surface-2 p-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                    <AudioLines className="size-4" aria-hidden="true" />
+                  </span>
+                  <audio controls preload="metadata" src={asset.url} className="h-9 min-w-0 flex-1" />
+                </div>
               ) : (
                 <img src={asset.url} alt={truncate(gen.prompt || 'Take gerado', 80)} className="max-h-[340px] w-full object-contain" />
               )}
@@ -201,16 +209,16 @@ export function TakeCard({
         </div>
       ) : null}
 
-      {/* Prompt */}
+      {/* Prompt / texto da narração */}
       {gen.prompt ? (
         <button
           type="button"
           onClick={() => setExpandedPrompt((value) => !value)}
           className="block w-full text-left text-xs text-muted hover:text-ink"
-          title={expandedPrompt ? 'Recolher prompt' : 'Ver prompt completo'}
+          title={expandedPrompt ? 'Recolher texto' : 'Ver texto completo'}
         >
           <span className={cn('block', !expandedPrompt && 'truncate')}>
-            <span className="font-medium text-faint">Prompt: </span>
+            <span className="font-medium text-faint">{gen.kind === 'audio' ? 'Texto: ' : 'Prompt: '}</span>
             {gen.prompt}
           </span>
         </button>
@@ -235,6 +243,14 @@ export function TakeCard({
             </span>
           ) : null}
           {durationSec !== undefined && gen.kind === 'video' ? <span>{durationSec}s</span> : null}
+          {gen.kind === 'audio' ? (
+            <>
+              {typeof gen.outputs[0]?.meta.durationSec === 'number' ? <span>{Number(gen.outputs[0].meta.durationSec).toFixed(1)}s</span> : null}
+              {typeof gen.params['voice'] === 'string' ? <span>voz {gen.params['voice']}</span> : null}
+              {typeof gen.params['emotion'] === 'string' ? <span>{gen.params['emotion']}</span> : null}
+              {typeof gen.params['speed'] === 'number' ? <span>{Number(gen.params['speed']).toFixed(2)}×</span> : null}
+            </>
+          ) : null}
           {gen.generationTimeMs !== null ? <span>{(gen.generationTimeMs / 1000).toFixed(1)}s</span> : null}
         </div>
       ) : null}
@@ -265,20 +281,24 @@ export function TakeCard({
                 <Download className="size-3.5" aria-hidden="true" /> Baixar
               </Button>
             ) : null}
-            <Button size="sm" variant="ghost" onClick={() => onRepeat(gen, false)} title="Gerar de novo com os mesmos parâmetros e seed">
+            <Button size="sm" variant="ghost" onClick={() => onRepeat(gen, false)} title="Gerar de novo com os mesmos parâmetros">
               <Repeat className="size-3.5" aria-hidden="true" /> Repetir
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => onRepeat(gen, true)} title="Mesmos parâmetros, nova seed">
-              <Shuffle className="size-3.5" aria-hidden="true" /> Variar seed
-            </Button>
-            {firstImageOutput ? (
-              <Button size="sm" variant="ghost" onClick={() => onUseAsReference(firstImageOutput)} title="Usar esta imagem como referência inicial no gerador">
-                <ImageIcon className="size-3.5" aria-hidden="true" /> Usar como referência
-              </Button>
+            {gen.kind !== 'audio' ? (
+              <>
+                <Button size="sm" variant="ghost" onClick={() => onRepeat(gen, true)} title="Mesmos parâmetros, nova seed">
+                  <Shuffle className="size-3.5" aria-hidden="true" /> Variar seed
+                </Button>
+                {firstImageOutput ? (
+                  <Button size="sm" variant="ghost" onClick={() => onUseAsReference(firstImageOutput)} title="Usar esta imagem como referência inicial no gerador">
+                    <ImageIcon className="size-3.5" aria-hidden="true" /> Usar como referência
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={() => setSaveOpen(true)} title="Salvar este take em um projeto (keyframe, clipe ou referência)">
+                  <FolderPlus className="size-3.5" aria-hidden="true" /> Salvar no projeto…
+                </Button>
+              </>
             ) : null}
-            <Button size="sm" variant="ghost" onClick={() => setSaveOpen(true)} title="Salvar este take em um projeto (keyframe, clipe ou referência)">
-              <FolderPlus className="size-3.5" aria-hidden="true" /> Salvar no projeto…
-            </Button>
           </>
         ) : null}
 
@@ -296,7 +316,9 @@ export function TakeCard({
         ) : null}
       </footer>
 
-      {gen.status === 'done' ? <SaveToProjectDialog open={saveOpen} onClose={() => setSaveOpen(false)} generation={gen} /> : null}
+      {gen.status === 'done' && gen.kind !== 'audio' ? (
+        <SaveToProjectDialog open={saveOpen} onClose={() => setSaveOpen(false)} generation={gen} />
+      ) : null}
     </article>
   );
 }

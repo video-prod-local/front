@@ -1,14 +1,23 @@
 import type { JobRecord } from './job.ts';
+import type { LoadedModelView } from './runtime.ts';
 
 export interface HubModelView {
   modelId: string;
   name: string;
-  kind: 'video' | 'image';
+  kind: 'video' | 'image' | 'audio';
   description: string;
   licenseTier: 'open_permissive' | 'open_restricted' | 'non_commercial';
   minVramGb: number;
   status: 'active' | 'preview' | 'disabled';
   tags: string[];
+  recommended: boolean;
+  specialties: string[];
+  recommendation: string;
+  speed: 'fast' | 'medium' | 'slow' | null;
+  modes: Array<{ id: string; label: string }>;
+  pipeline: string | null;
+  pipelineSupported: boolean;
+  loaded: LoadedModelView | null;
   runtime: { pipeline: string; precision: string } | null;
   repo: string | null;
   revision: string | null;

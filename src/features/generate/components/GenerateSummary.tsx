@@ -10,6 +10,7 @@ export function GenerateSummary({
   kind,
   format,
   etaSec,
+  audioSummary,
   notice,
   disabledReason,
   submitting,
@@ -20,6 +21,7 @@ export function GenerateSummary({
   kind: GenerationKind;
   format: DraftFormat;
   etaSec: number | null;
+  audioSummary?: string | null;
   notice: string | null;
   disabledReason: string | null;
   submitting: boolean;
@@ -31,9 +33,9 @@ export function GenerateSummary({
   const summaryParts = [
     model?.name ?? '—',
     modeLabel,
-    format.aspectRatio,
+    kind === 'audio' ? (audioSummary || null) : format.aspectRatio,
     kind === 'video' ? `${format.durationSec} s` : null,
-    resolutionLabel,
+    kind === 'audio' ? null : resolutionLabel,
     etaSec !== null ? `~${formatEta(etaSec)}` : null,
   ].filter(Boolean);
 
@@ -62,7 +64,7 @@ export function GenerateSummary({
           className="min-w-[140px]"
         >
           {!submitting ? <Sparkles className="size-4" aria-hidden="true" /> : null}
-          Gerar
+          {kind === 'audio' ? 'Gerar narração' : 'Gerar'}
         </Button>
       </div>
 

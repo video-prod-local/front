@@ -4,7 +4,7 @@ import type { AssetView } from '../types/asset.ts';
 
 export interface AssetListParams {
   kind?: string;
-  type?: 'image' | 'video';
+  type?: 'image' | 'video' | 'audio';
   limit?: number;
   cursor?: string;
 }

@@ -1,4 +1,4 @@
-export type GenerationKind = 'video' | 'image';
+export type GenerationKind = 'video' | 'image' | 'audio';
 
 export type ParamGroup = 'basic' | 'advanced';
 export type ParamUi = 'aspect' | 'segmented' | 'slider' | 'switch' | 'seed' | 'default';
@@ -54,6 +54,10 @@ export interface CatalogModel {
   unavailableMessage: string | null;
   isMock: boolean;
   recommended: boolean;
+  specialties?: string[];
+  recommendation?: string;
+  speed?: 'fast' | 'medium' | 'slow';
+  runtime?: { pipeline: string; precision: string } | null;
   etaHint: number | null;
 }
 

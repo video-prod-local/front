@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Download, Image as ImageIcon, Images, Loader2, Trash2 } from 'lucide-react';
+import { AudioLines, Download, Image as ImageIcon, Images, Loader2, Trash2 } from 'lucide-react';
 import type { AssetView } from '../../../types/asset.ts';
 import { assetApi } from '../../../services/assetApi.ts';
 import { generationApi } from '../../../services/generationApi.ts';
@@ -15,12 +15,13 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
 import { formatRelative, truncate } from '../../../utils/format.ts';
 
-type Filter = 'all' | 'video' | 'image' | 'reference';
+type Filter = 'all' | 'video' | 'image' | 'audio' | 'reference';
 
 const FILTER_LABEL: Record<Filter, string> = {
   all: 'Tudo',
   video: 'Vídeos',
   image: 'Imagens',
+  audio: 'Áudios',
   reference: 'Referências',
 };
 
@@ -31,11 +32,17 @@ function assetLabel(asset: AssetView): string {
 
 function assetKindLabel(asset: AssetView): string {
   if (asset.kind === 'upload' || asset.kind === 'reference') return 'Referência';
-  return asset.mediaKind === 'video' ? 'Vídeo' : 'Imagem';
+  return asset.mediaKind === 'video' ? 'Vídeo' : asset.mediaKind === 'audio' ? 'Áudio' : 'Imagem';
 }
 
 function fileName(asset: AssetView): string {
-  const ext = asset.mime.includes('svg') ? 'svg' : asset.mime.includes('mp4') ? 'mp4' : asset.mime.split('/')[1] ?? 'bin';
+  const ext = asset.mime.includes('svg')
+    ? 'svg'
+    : asset.mime.includes('mp4')
+      ? 'mp4'
+      : asset.mime.includes('wav')
+        ? 'wav'
+        : (asset.mime.split('/')[1] ?? 'bin');
   return `${asset.kind}-${asset.generationId ?? asset.assetId}.${ext}`;
 }
 
@@ -53,6 +60,7 @@ export default function LibraryPage() {
         ...(pageParam ? { cursor: pageParam } : {}),
         ...(filter === 'video' ? { type: 'video' as const } : {}),
         ...(filter === 'image' ? { type: 'image' as const } : {}),
+        ...(filter === 'audio' ? { type: 'audio' as const } : {}),
         ...(filter === 'reference' ? { kind: 'upload' } : {}),
       }),
     initialPageParam: undefined as string | undefined,
@@ -134,7 +142,7 @@ export default function LibraryPage() {
         <EmptyState
           icon={Images}
           title="Biblioteca vazia"
-          description="Gere seu primeiro take em Gerar — imagens e vídeos concluídos aparecem aqui automaticamente, e as referências enviadas também."
+          description="Gere seu primeiro take em Gerar — imagens, vídeos e narrações concluídos aparecem aqui automaticamente, e as referências enviadas também."
           action={<Button onClick={() => navigate('/generate')}>Ir para Gerar</Button>}
           className="bg-surface/40 py-14"
         />
@@ -145,14 +153,23 @@ export default function LibraryPage() {
               const isReference = asset.kind === 'upload' || asset.kind === 'reference';
               return (
                 <article key={asset.assetId} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-                  <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-black">
+                  <div
+                    className={`relative flex aspect-video items-center justify-center overflow-hidden ${asset.mediaKind === 'audio' ? 'bg-surface-2' : 'bg-black'}`}
+                  >
                     {asset.mediaKind === 'video' ? (
                       <video controls preload="metadata" playsInline src={asset.url} className="h-full w-full object-contain" />
+                    ) : asset.mediaKind === 'audio' ? (
+                      <div className="flex w-full flex-col items-center gap-2 px-4">
+                        <AudioLines className="size-7 text-primary" aria-hidden="true" />
+                        <audio controls preload="metadata" src={asset.url} className="w-full" />
+                      </div>
                     ) : (
                       <img src={asset.url} alt={assetLabel(asset)} className="h-full w-full object-cover" loading="lazy" />
                     )}
                     <div className="pointer-events-none absolute left-2 top-2 flex gap-1.5">
-                      <Badge tone={isReference ? 'neutral' : asset.mediaKind === 'video' ? 'info' : 'primary'}>{assetKindLabel(asset)}</Badge>
+                      <Badge tone={isReference ? 'neutral' : asset.mediaKind === 'video' ? 'info' : asset.mediaKind === 'audio' ? 'accent' : 'primary'}>
+                        {assetKindLabel(asset)}
+                      </Badge>
                       {asset.meta.mock ? <Badge tone="warning">Simulado</Badge> : null}
                     </div>
                   </div>

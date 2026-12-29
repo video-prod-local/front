@@ -9,6 +9,9 @@ export interface AssetMeta {
   height?: number;
   durationSec?: number;
   fps?: number;
+  sampleRate?: number;
+  voice?: string;
+  emotion?: string;
   seed?: number;
   steps?: number;
   etaSec?: number;
@@ -29,7 +32,7 @@ export interface AssetView {
   bytes: number;
   url: string;
   meta: AssetMeta;
-  mediaKind: 'image' | 'video';
+  mediaKind: 'image' | 'video' | 'audio';
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

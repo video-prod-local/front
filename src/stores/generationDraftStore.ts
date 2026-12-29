@@ -15,6 +15,8 @@ export interface DraftState {
   prompt: string;
   negativePrompt: string;
   advanced: { seed: string; steps: string; quantization: string };
+  /** Parâmetros de narração (voz, emoção, velocidade, tom, volume, pausas) como texto. */
+  audioParams: Record<string, string>;
   /** role do slot → assetId (nunca guardamos blobs no localStorage). */
   media: Record<string, string | null>;
   setKind: (kind: GenerationKind) => void;
@@ -23,6 +25,8 @@ export interface DraftState {
   setPrompt: (value: string) => void;
   setNegativePrompt: (value: string) => void;
   setAdvanced: (patch: Partial<{ seed: string; steps: string; quantization: string }>) => void;
+  setAudioParam: (name: string, value: string) => void;
+  resetAudioParams: () => void;
   setMediaRole: (role: string, assetId: string | null) => void;
   clearMedia: () => void;
   resetAll: () => void;
@@ -31,6 +35,7 @@ export interface DraftState {
 const DEFAULT_FORMAT: Record<GenerationKind, DraftFormat> = {
   video: { aspectRatio: '16:9', resolution: '480p', durationSec: 5 },
   image: { aspectRatio: '16:9', resolution: '1024', durationSec: 5 },
+  audio: { aspectRatio: '1:1', resolution: '512', durationSec: 5 },
 };
 
 const INITIAL = {
@@ -38,11 +43,13 @@ const INITIAL = {
   formatByKind: {
     video: { ...DEFAULT_FORMAT.video },
     image: { ...DEFAULT_FORMAT.image },
+    audio: { ...DEFAULT_FORMAT.audio },
   },
-  modelIdByKind: { video: null, image: null } as Record<GenerationKind, string | null>,
+  modelIdByKind: { video: null, image: null, audio: null } as Record<GenerationKind, string | null>,
   prompt: '',
   negativePrompt: '',
   advanced: { seed: '', steps: '', quantization: '' },
+  audioParams: {} as Record<string, string>,
   media: {} as Record<string, string | null>,
 };
 
@@ -60,6 +67,8 @@ export const useGenerationDraft = create<DraftState>()(
       setPrompt: (value) => set({ prompt: value }),
       setNegativePrompt: (value) => set({ negativePrompt: value }),
       setAdvanced: (patch) => set((state) => ({ advanced: { ...state.advanced, ...patch } })),
+      setAudioParam: (name, value) => set((state) => ({ audioParams: { ...state.audioParams, [name]: value } })),
+      resetAudioParams: () => set({ audioParams: {} }),
       setMediaRole: (role, assetId) =>
         set((state) => {
           const next = { ...state.media };
@@ -72,18 +81,31 @@ export const useGenerationDraft = create<DraftState>()(
     }),
     {
       name: 'estudio-generate-draft',
-      version: 2,
-      // Mantém o rascunho salvo da versão 1 (sem quantization) em vez de descartá-lo.
+      version: 3,
+      // Mantém o rascunho salvo de versões anteriores (v1 sem quantization/áudio; v2 sem áudio).
       migrate: (persistedState) => {
         const base = (persistedState ?? {}) as Partial<DraftState>;
         const advanced = (base.advanced ?? {}) as Partial<DraftState['advanced']>;
+        const formatByKind = (base.formatByKind ?? {}) as Partial<Record<GenerationKind, DraftFormat>>;
+        const modelIdByKind = (base.modelIdByKind ?? {}) as Partial<Record<GenerationKind, string | null>>;
         return {
           ...base,
+          formatByKind: {
+            video: { ...DEFAULT_FORMAT.video, ...(formatByKind.video ?? {}) },
+            image: { ...DEFAULT_FORMAT.image, ...(formatByKind.image ?? {}) },
+            audio: { ...DEFAULT_FORMAT.audio, ...(formatByKind.audio ?? {}) },
+          },
+          modelIdByKind: {
+            video: modelIdByKind.video ?? null,
+            image: modelIdByKind.image ?? null,
+            audio: modelIdByKind.audio ?? null,
+          },
           advanced: {
             seed: advanced.seed ?? '',
             steps: advanced.steps ?? '',
             quantization: advanced.quantization ?? '',
           },
+          audioParams: base.audioParams ?? {},
         } as DraftState;
       },
       partialize: (state) => ({
@@ -93,6 +115,7 @@ export const useGenerationDraft = create<DraftState>()(
         prompt: state.prompt,
         negativePrompt: state.negativePrompt,
         advanced: state.advanced,
+        audioParams: state.audioParams,
         media: state.media,
       }),
     },

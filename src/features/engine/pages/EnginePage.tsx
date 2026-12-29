@@ -7,6 +7,7 @@ import { Badge } from '../../../components/ui/Badge.tsx';
 import { Button } from '../../../components/ui/Button.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
 import { ModelHub } from '../components/ModelHub.tsx';
+import { ModelRuntimePanel } from '../components/ModelRuntimePanel.tsx';
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -109,7 +110,8 @@ export default function EnginePage() {
           />
           <div className="mt-3 divide-y divide-line">
             <Row label="Python (RUNTIME_PYTHON)" value={status.runtime.python} />
-            <Row label="Script" value={status.runtime.script} />
+            <Row label="Script de imagem" value={status.runtime.script} />
+            <Row label="Script de áudio (narração)" value={status.runtime.audioScript} />
             <Row label="Bibliotecas (RUNTIME_LIBS_DIR)" value={status.runtime.libsDir} />
             <Row label="Dispositivo" value={status.runtime.device === 'auto' ? 'auto (DirectML → CPU)' : status.runtime.device} />
             <Row
@@ -121,6 +123,14 @@ export default function EnginePage() {
               value={`${status.runtime.contextTokens} por take · arquivo em ${status.runtime.contextDir}`}
             />
             <Row label="Plano de memória" value={status.runtime.forceTier ? `forçado: ${status.runtime.forceTier}` : 'automático (GPU → GPU parcial → RAM)'} />
+            <Row
+              label="Modelos carregados"
+              value={
+                status.runtime.poolEnabled
+                  ? `${status.runtime.loadedModels.length} carregado(s) · descarrega ociosos em ${status.runtime.idleUnloadSec > 0 ? `${Math.max(1, Math.round(status.runtime.idleUnloadSec / 60))} min` : 'nunca'}`
+                  : 'pool desligado (RUNTIME_POOL_ENABLED=false)'
+              }
+            />
             <Row label="Timeout" value={`${status.runtime.timeoutSec} s`} />
             <Row label="Pasta de modelos" value={status.runtime.modelsDir} />
             <Row label="Modelos instalados" value={status.runtime.installedModels.length > 0 ? status.runtime.installedModels.join(', ') : 'nenhum'} />
@@ -220,17 +230,20 @@ export default function EnginePage() {
         </Card>
       </div>
 
+      <ModelRuntimePanel />
+
       <ModelHub />
 
       <Card className="p-5">
-        <CardHeader title="Como habilitar um modelo real (sem ComfyUI)" description="Passos para gerar de verdade com o runtime próprio na sua GPU." />
+        <CardHeader title="Como habilitar um modelo real (sem ComfyUI)" description="Passos para gerar imagens e narrações de verdade com o runtime próprio." />
         <ol className="mt-4 space-y-2.5 text-sm text-muted">
           {[
-            'No Hub de modelos acima, clique em Instalar no modelo desejado (ex.: DreamShaper 8, ~2,1 GB). O download vai direto do repositório público para API/models/<modelo>/, com retomada e verificação.',
-            'O runtime local usa um Python com torch; no Windows com GPU AMD, torch-directml (RUNTIME_PYTHON no API/.env). As bibliotecas diffusers/transformers ficam isoladas em API/runtime/pylibs — o script scripts/setup_runtime.ps1 prepara tudo.',
-            'Ajuste ENGINE_MODE=local no API/.env e reinicie a API. No Gerador, o modelo instalado aparece disponível e o progresso real (passos do sampler) vem do nosso runtime.',
-            'Memória estilo LM Studio: em Automático o runtime tenta GPU inteira → GPU parcial (VAE na CPU) → GPU em blocos → RAM/CPU, reduzindo os bits (16 → 8 → 4 → 2 → 1) até caber. No Avançado do Gerador dá para fixar 8, 4, 2 ou 1 bit; o contexto de cada take fica em arquivo (storage/context), não em memória.',
-            'Sem GPU compatível? O runtime cai para CPU/RAM automaticamente (mais lento). Só aparece “não foi possível carregar” quando nenhum plano de memória couber.',
+            'No Explorador de modelos acima, veja especialidades, peso e recomendação de cada modelo compatível e clique em Instalar (ex.: DreamShaper 8, ~2,1 GB; Narrador PT-BR Piper, ~380 MB). O download vai direto do repositório público para API/models/<modelo>/, com retomada e verificação.',
+            'O runtime local usa um Python com torch; no Windows com GPU AMD, torch-directml (RUNTIME_PYTHON no API/.env). As bibliotecas diffusers/transformers e o Piper (áudio) ficam isoladas em API/runtime/pylibs — o script scripts/setup_runtime.ps1 prepara tudo.',
+            'Ajuste ENGINE_MODE=local no API/.env e reinicie a API. No Gerador, o modelo instalado aparece disponível e o progresso real (passos do sampler / trechos da narração) vem do nosso runtime.',
+            'Modelos carregados (estilo LM Studio): clique em Carregar… para escolher bits (16/8/4/2/1) e contexto (tokens) e manter o modelo na memória entre takes — vários modelos ao mesmo tempo se couberem na VRAM/RAM; ejete quando quiser. O Gerador também carrega sob demanda.',
+            'Memória: em Automático o runtime tenta 16/8 bits na GPU inteira → GPU parcial (VAE na CPU) → RAM/CPU, e só depois 4/2/1 bits para caber. O contexto de cada take fica em arquivo (storage/context), não em memória. Sem GPU compatível, cai para CPU/RAM (mais lento).',
+            'Narração (áudio): escolha voz, emoção, intensidade, velocidade, tom, volume e pausas no passo 5 do Gerador — roda em CPU, sem usar VRAM, ~7× mais rápido que o tempo real.',
           ].map((step, index) => (
             <li key={step} className="flex gap-3">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 font-mono text-[11px] font-bold text-accent">{index + 1}</span>

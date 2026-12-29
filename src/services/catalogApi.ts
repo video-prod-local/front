@@ -7,6 +7,7 @@ export interface PlanPayload {
   mode?: string;
   params?: Record<string, unknown>;
   media: Array<{ role: string }>;
+  prompt?: string;
 }
 
 export const catalogApi = {

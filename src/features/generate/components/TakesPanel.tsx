@@ -79,6 +79,7 @@ export function TakesPanel({
             { value: 'all', label: 'Todos' },
             { value: 'video', label: 'Vídeos' },
             { value: 'image', label: 'Imagens' },
+            { value: 'audio', label: 'Áudios' },
           ]}
         />
       </div>

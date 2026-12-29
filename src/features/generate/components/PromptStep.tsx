@@ -1,12 +1,21 @@
 import { ChevronDown, Dices, RotateCcw } from 'lucide-react';
 import type { ParamSpec } from '../../../types/catalog.ts';
 import { cn } from '../../../utils/cn.ts';
+import { AUDIO_BASIC_PARAMS, AUDIO_EXTRA_PARAMS } from '../../../utils/audio.ts';
+import { AudioControls } from './AudioControls.tsx';
 
 const EXAMPLES = [
   'Um gato astronauta flutuando sobre a lua, luz suave, câmera lenta',
   'Xícara de café fumegante numa mesa de madeira ao amanhecer, close elegante',
   'Cidade futurista chuvosa à noite, reflexos de neon na rua, plano aberto',
   'Onça-pintada caminhando devagar pela mata, luz dourada da manhã',
+];
+
+const AUDIO_EXAMPLES = [
+  'Olá! Bem-vindo ao Estúdio Local. Hoje vamos criar uma narração cheia de personalidade — com voz, emoção e pausas ajustáveis.',
+  'Você sabia? Uma xícara de café bem passado pode mudar o seu dia. E este é só o começo da nossa história.',
+  'Atenção, atenção! Oferta especial só hoje: leve dois e ganhe o terceiro. Corre que é por tempo limitado!',
+  'Era uma vez uma pequena cidade no interior do Brasil, onde as noites eram silenciosas e as estrelas pareciam mais perto do chão.',
 ];
 
 export function PromptStep({
@@ -23,6 +32,10 @@ export function PromptStep({
   supportsSteps,
   stepsSpec,
   quantizationSpec,
+  audioMode = false,
+  audioSpecs = [],
+  audioValues = {},
+  onChangeAudioParam,
   onChangePrompt,
   onChangeNegative,
 }: {
@@ -39,29 +52,44 @@ export function PromptStep({
   supportsSteps: boolean;
   stepsSpec?: ParamSpec | undefined;
   quantizationSpec?: ParamSpec | undefined;
+  audioMode?: boolean;
+  audioSpecs?: ParamSpec[];
+  audioValues?: Record<string, string>;
+  onChangeAudioParam?: (name: string, value: string) => void;
   onChangePrompt: (value: string) => void;
   onChangeNegative: (value: string) => void;
 }) {
   const overLimit = prompt.length > maxChars;
   const supportsQuantization = Boolean(quantizationSpec);
   const quantizationValue = advanced.quantization ?? '';
-  const advancedCount =
-    (negativePrompt.trim() && supportsNegative ? 1 : 0) +
-    (advanced.seed.trim() ? 1 : 0) +
-    (advanced.steps.trim() ? 1 : 0) +
-    (supportsQuantization && quantizationValue.trim() ? 1 : 0);
+  const basicAudioSpecs = audioSpecs.filter((spec) => (AUDIO_BASIC_PARAMS as readonly string[]).includes(spec.name));
+  const extraAudioSpecs = audioSpecs.filter((spec) => (AUDIO_EXTRA_PARAMS as readonly string[]).includes(spec.name));
+  const extraAudioChanged = extraAudioSpecs.filter((spec) => (audioValues[spec.name] ?? '') !== '').length;
+  const advancedCount = audioMode
+    ? extraAudioChanged
+    : (negativePrompt.trim() && supportsNegative ? 1 : 0) +
+      (advanced.seed.trim() ? 1 : 0) +
+      (advanced.steps.trim() ? 1 : 0) +
+      (supportsQuantization && quantizationValue.trim() ? 1 : 0);
 
+  const examples = audioMode ? AUDIO_EXAMPLES : EXAMPLES;
   const fillExample = () => {
-    const next = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)] ?? EXAMPLES[0] ?? '';
+    const next = examples[Math.floor(Math.random() * examples.length)] ?? examples[0] ?? '';
     onChangePrompt(next);
   };
+  const setAudio = (name: string, value: string) => onChangeAudioParam?.(name, value);
 
   return (
     <div className="space-y-3">
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <label htmlFor="prompt-box" className="text-xs font-medium text-muted">
-            Prompt {promptRequired ? <span className="text-[10px] font-semibold uppercase tracking-wide text-warning">obrigatório</span> : <span className="text-[10px] text-faint">opcional neste modo</span>}
+            {audioMode ? 'Texto da narração' : 'Prompt'}{' '}
+            {promptRequired ? (
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-warning">obrigatório</span>
+            ) : (
+              <span className="text-[10px] text-faint">opcional neste modo</span>
+            )}
           </label>
           <button type="button" onClick={fillExample} className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
             <Dices className="size-3.5" aria-hidden="true" /> Usar exemplo
@@ -72,7 +100,11 @@ export function PromptStep({
           value={prompt}
           onChange={(event) => onChangePrompt(event.target.value)}
           rows={6}
-          placeholder="Ex.: Um gato astronauta flutuando sobre a lua, luz suave, câmera lenta…"
+          placeholder={
+            audioMode
+              ? 'Ex.: Olá! Bem-vindo ao Estúdio Local. Hoje vamos criar uma narração cheia de personalidade…'
+              : 'Ex.: Um gato astronauta flutuando sobre a lua, luz suave, câmera lenta…'
+          }
           className={cn(
             'w-full resize-y rounded-xl border bg-surface-2 px-3.5 py-3 text-sm text-ink placeholder:text-faint transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30',
             overLimit ? 'border-danger' : 'border-line-strong focus:border-primary',
@@ -80,10 +112,27 @@ export function PromptStep({
           aria-describedby="prompt-counter"
           aria-invalid={overLimit}
         />
-        <div id="prompt-counter" className={cn('mt-1 text-right font-mono text-[11px]', overLimit ? 'text-danger' : 'text-faint')}>
-          {prompt.length}/{maxChars}
+        <div id="prompt-counter" className={cn('mt-1 flex justify-between font-mono text-[11px]', overLimit ? 'text-danger' : 'text-faint')}>
+          <span>
+            {audioMode
+              ? 'Frases terminam em . ! ? …; parágrafos (linha em branco) ganham uma pausa maior.'
+              : 'Quanto mais específico o prompt, mais perto do que você quer.'}
+          </span>
+          <span>
+            {prompt.length}/{maxChars}
+          </span>
         </div>
       </div>
+
+      {audioMode && basicAudioSpecs.length > 0 ? (
+        <AudioControls
+          specs={basicAudioSpecs}
+          values={audioValues}
+          onChange={setAudio}
+          header="Voz e emoção"
+          hint="A emoção é aplicada por ritmo, tom, expressividade e dinâmica — o texto continua sendo falado com clareza."
+        />
+      ) : null}
 
       <div className="rounded-xl border border-line bg-surface-2/40">
         <button
@@ -93,7 +142,7 @@ export function PromptStep({
           className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-muted transition-colors hover:text-ink"
         >
           <span className="flex items-center gap-2">
-            Avançado
+            {audioMode ? 'Avançado (tom, volume e pausas)' : 'Avançado'}
             {advancedCount > 0 ? (
               <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] font-bold text-primary">{advancedCount} alterado(s)</span>
             ) : (
@@ -103,7 +152,29 @@ export function PromptStep({
           <ChevronDown className={cn('size-4 transition-transform', advancedOpen && 'rotate-180')} aria-hidden="true" />
         </button>
 
-        {advancedOpen ? (
+        {advancedOpen && audioMode ? (
+          <div className="space-y-3 border-t border-line px-3.5 py-3">
+            <AudioControls specs={extraAudioSpecs} values={audioValues} onChange={setAudio} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {extraAudioChanged > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    for (const spec of extraAudioSpecs) setAudio(spec.name, '');
+                  }}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted hover:text-ink"
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" /> Voltar aos padrões
+                </button>
+              ) : (
+                <span />
+              )}
+              <span className="text-[11px] text-faint">Dica: pontuação (!, ?, …) e parágrafos ajudam a dar ênfase e ritmo à narração.</span>
+            </div>
+          </div>
+        ) : null}
+
+        {advancedOpen && !audioMode ? (
           <div className="space-y-3 border-t border-line px-3.5 py-3">
             <div>
               <label htmlFor="negative-prompt" className="mb-1 block text-xs font-medium text-muted">

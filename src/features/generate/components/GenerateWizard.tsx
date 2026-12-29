@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Clapperboard, Image as ImageIcon } from 'lucide-react';
+import { AudioLines, Clapperboard, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CatalogModel, GenerationKind } from '../../../types/catalog.ts';
 import type { AssetView } from '../../../types/asset.ts';
@@ -12,6 +12,7 @@ import { useEngineStatus } from '../../../hooks/useEngineStatus.ts';
 import { useGenerationDraft } from '../../../stores/generationDraftStore.ts';
 import type { DraftFormat } from '../../../stores/generationDraftStore.ts';
 import { allowedRoles, pickMode } from '../../../utils/mode.ts';
+import { audioOptionLabel, audioParamSpecs, buildAudioParams } from '../../../utils/audio.ts';
 import { cn } from '../../../utils/cn.ts';
 import { Card } from '../../../components/ui/Card.tsx';
 import { Badge } from '../../../components/ui/Badge.tsx';
@@ -26,6 +27,12 @@ const LICENSE_LABELS: Record<CatalogModel['licenseTier'], string> = {
   open_permissive: 'Aberta (uso comercial)',
   open_restricted: 'Restrita (verificar termos)',
   non_commercial: 'Não comercial',
+};
+
+const KIND_LABELS: Record<GenerationKind, { label: string; tone: 'info' | 'primary' | 'accent' }> = {
+  video: { label: 'Vídeo', tone: 'info' },
+  image: { label: 'Imagem', tone: 'primary' },
+  audio: { label: 'Áudio', tone: 'accent' },
 };
 
 function StepSection({
@@ -59,9 +66,15 @@ function TypeCards({ kind, onChange }: { kind: GenerationKind; onChange: (kind: 
   const options: Array<{ value: GenerationKind; title: string; description: string; icon: typeof Clapperboard }> = [
     { value: 'video', title: 'Vídeo', description: 'Um clipe curto a partir de texto e/ou imagens.', icon: Clapperboard },
     { value: 'image', title: 'Imagem', description: 'Uma imagem a partir de texto e/ou referências.', icon: ImageIcon },
+    {
+      value: 'audio',
+      title: 'Áudio (narração)',
+      description: 'Narração em português a partir de texto, com voz e emoção.',
+      icon: AudioLines,
+    },
   ];
   return (
-    <div role="radiogroup" aria-label="Tipo de geração" className="grid gap-2.5 sm:grid-cols-2">
+    <div role="radiogroup" aria-label="Tipo de geração" className="grid gap-2.5 sm:grid-cols-3">
       {options.map((option) => {
         const selected = option.value === kind;
         return (
@@ -98,16 +111,38 @@ function TypeCards({ kind, onChange }: { kind: GenerationKind; onChange: (kind: 
 }
 
 function ModelDetailsModal({ model, onClose }: { model: CatalogModel | null; onClose: () => void }) {
+  const kindInfo = model ? KIND_LABELS[model.kind] : null;
   return (
     <Modal open={Boolean(model)} onClose={onClose} title={model ? model.name : 'Modelo'} description={model?.description} size="md">
-      {model ? (
+      {model && kindInfo ? (
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap gap-1.5">
-            <Badge tone={model.kind === 'video' ? 'info' : 'primary'}>{model.kind === 'video' ? 'Vídeo' : 'Imagem'}</Badge>
+            <Badge tone={kindInfo.tone}>{kindInfo.label}</Badge>
             {model.isMock ? <Badge tone="warning">Simulado</Badge> : null}
+            {model.recommended ? <Badge tone="primary">Recomendado</Badge> : null}
+            {model.speed ? (
+              <Badge tone="neutral">{model.speed === 'fast' ? 'Rápido' : model.speed === 'slow' ? 'Lento' : 'Médio'}</Badge>
+            ) : null}
             <Badge tone="neutral">{LICENSE_LABELS[model.licenseTier]}</Badge>
             <Badge tone="neutral">{model.minVramGb > 0 ? `VRAM mín. ${model.minVramGb} GB` : 'Não precisa de GPU'}</Badge>
           </div>
+
+          {model.specialties && model.specialties.length > 0 ? (
+            <div>
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-faint">Especialidades</h3>
+              <div className="flex flex-wrap gap-1.5">
+                {model.specialties.map((item) => (
+                  <span key={item} className="rounded-md bg-surface-2 px-2 py-0.5 text-[11px] text-muted">
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {model.recommendation ? (
+            <div className="rounded-lg border border-primary/25 bg-primary-soft px-3 py-2 text-xs text-ink">{model.recommendation}</div>
+          ) : null}
 
           <div>
             <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-faint">Modos</h3>
@@ -123,11 +158,11 @@ function ModelDetailsModal({ model, onClose }: { model: CatalogModel | null; onC
 
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="rounded-lg bg-surface-2 px-3 py-2">
-              <div className="text-faint">Prompt</div>
+              <div className="text-faint">{model.kind === 'audio' ? 'Texto' : 'Prompt'}</div>
               <div className="mt-0.5 text-ink">até {model.prompt.maxChars} caracteres</div>
             </div>
             <div className="rounded-lg bg-surface-2 px-3 py-2">
-              <div className="text-faint">Prompt negativo</div>
+              <div className="text-faint">{model.kind === 'audio' ? 'Prompt negativo' : 'Prompt negativo'}</div>
               <div className="mt-0.5 text-ink">{model.prompt.supportsNegative ? 'Suportado' : 'Não suportado'}</div>
             </div>
             <div className="rounded-lg bg-surface-2 px-3 py-2">
@@ -137,7 +172,7 @@ function ModelDetailsModal({ model, onClose }: { model: CatalogModel | null; onC
             <div className="rounded-lg bg-surface-2 px-3 py-2">
               <div className="text-faint">Disponibilidade</div>
               <div className={cn('mt-0.5', model.available ? 'text-success' : 'text-danger')}>
-                {model.available ? 'Disponível neste motor' : (model.unavailableReason ?? 'Indisponível')}
+                {model.available ? 'Disponível neste motor' : (model.unavailableMessage ?? model.unavailableReason ?? 'Indisponível')}
               </div>
             </div>
           </div>
@@ -175,6 +210,7 @@ export function GenerateWizard({
 }) {
   const draft = useGenerationDraft();
   const kind = draft.kind;
+  const isAudio = kind === 'audio';
   const format = draft.formatByKind[kind];
   const [notice, setNotice] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -215,27 +251,31 @@ export function GenerateWizard({
   );
   const localModeInfo = useMemo(() => (selectedModel ? pickMode(selectedModel, providedRoles) : null), [selectedModel, providedRoles]);
   const mode = localModeInfo?.mode ?? null;
-  const slots = useMemo(() => mode?.media ?? [], [mode]);
-  const missingMedia = localModeInfo?.missingMedia ?? [];
+  const slots = useMemo(() => (isAudio ? [] : (mode?.media ?? [])), [isAudio, mode]);
+  const missingMedia = isAudio ? [] : (localModeInfo?.missingMedia ?? []);
   const effectiveRoles = useMemo(
-    () => providedRoles.filter((role) => slots.some((slot) => slot.role === role)),
-    [providedRoles, slots],
+    () => (isAudio ? [] : providedRoles.filter((role) => slots.some((slot) => slot.role === role))),
+    [isAudio, providedRoles, slots],
   );
 
   const optionalSlot = useMemo(() => {
-    if (!selectedModel || !mode || mode.media.length > 0) return null;
+    if (isAudio || !selectedModel || !mode || mode.media.length > 0) return null;
     const single = selectedModel.modes.find((candidate) => candidate.media.length === 1);
     if (single?.media[0]) return single.media[0];
     const any = selectedModel.modes.find((candidate) => candidate.media.length > 0);
     return any?.media[0] ?? null;
-  }, [selectedModel, mode]);
+  }, [isAudio, selectedModel, mode]);
 
   const paramSpecs = useMemo(
     () => new Map((selectedModel?.params ?? []).map((param) => [param.name, param] as const)),
     [selectedModel],
   );
+  const audioSpecs = useMemo(() => (isAudio ? audioParamSpecs(selectedModel) : []), [isAudio, selectedModel]);
 
   const planParams = useMemo(() => {
+    if (isAudio) {
+      return buildAudioParams(audioSpecs, draft.audioParams);
+    }
     const params: Record<string, unknown> = { aspectRatio: format.aspectRatio, resolution: format.resolution };
     if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
     if (paramSpecs.has('steps') && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
@@ -244,6 +284,9 @@ export function GenerateWizard({
     if (paramSpecs.has('quantization') && quantization !== '') params['quantization'] = quantization;
     return params;
   }, [
+    isAudio,
+    audioSpecs,
+    draft.audioParams,
     format.aspectRatio,
     format.resolution,
     format.durationSec,
@@ -255,14 +298,16 @@ export function GenerateWizard({
 
   const effectiveRolesKey = effectiveRoles.join(',');
   const planParamsKey = JSON.stringify(planParams);
+  const promptLength = draft.prompt.length;
   const planQuery = useQuery({
-    queryKey: ['catalog', 'plan', kind, selectedModel?.id ?? '', planParamsKey, effectiveRolesKey],
+    queryKey: ['catalog', 'plan', kind, selectedModel?.id ?? '', planParamsKey, effectiveRolesKey, promptLength],
     queryFn: () =>
       catalogApi.plan({
         kind,
         modelId: (selectedModel as CatalogModel).id,
         params: planParams,
         media: effectiveRoles.map((role) => ({ role })),
+        prompt: draft.prompt,
       }),
     enabled: Boolean(selectedModel?.available),
     staleTime: 15_000,
@@ -272,7 +317,7 @@ export function GenerateWizard({
 
   const setFormat = draft.setFormat;
   useEffect(() => {
-    if (!plan) return;
+    if (!plan || isAudio) return;
     const normalized = plan.params;
     const patch: Partial<DraftFormat> = {};
     if (plan.kind !== kind) return;
@@ -293,15 +338,15 @@ export function GenerateWizard({
       setNotice(plan.warnings.length > 0 ? plan.warnings.join(' ') : `Formato ajustado para este modelo (${detail}).`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, kind, format.aspectRatio, format.resolution, format.durationSec]);
+  }, [plan, kind, format.aspectRatio, format.resolution, format.durationSec, isAudio]);
 
   const promptRequired = plan?.promptRequired ?? (mode ? mode.id.startsWith('t2') || mode.id === 'i2i' : true);
   const maxChars = plan?.promptMaxChars ?? selectedModel?.prompt.maxChars ?? 2000;
-  const supportsNegative = plan?.supportsNegative ?? selectedModel?.prompt.supportsNegative ?? false;
-  const supportsSeed = paramSpecs.has('seed');
-  const supportsSteps = paramSpecs.has('steps');
+  const supportsNegative = isAudio ? false : (plan?.supportsNegative ?? selectedModel?.prompt.supportsNegative ?? false);
+  const supportsSeed = paramSpecs.has('seed') && !isAudio;
+  const supportsSteps = paramSpecs.has('steps') && !isAudio;
   const stepsSpec = paramSpecs.get('steps');
-  const quantizationSpec = paramSpecs.get('quantization');
+  const quantizationSpec = isAudio ? undefined : paramSpecs.get('quantization');
   const etaSec = plan?.etaSec ?? null;
 
   const disabledReason = useMemo(() => {
@@ -309,12 +354,12 @@ export function GenerateWizard({
     if (modelsQuery.isError) return toApiError(modelsQuery.error).message;
     if (!selectedModel) return 'Nenhum modelo disponível para este tipo.';
     if (!selectedModel.available) return selectedModel.unavailableMessage ?? 'Modelo indisponível no motor atual.';
-    if (!mode) return 'Nenhum modo compatível com as mídias atuais.';
-    if (missingMedia.length > 0) {
-      const labels = mode.media.filter((slot) => missingMedia.includes(slot.role)).map((slot) => slot.label);
+    if (!isAudio && !mode) return 'Nenhum modo compatível com as mídias atuais.';
+    if (!isAudio && missingMedia.length > 0) {
+      const labels = mode?.media.filter((slot) => missingMedia.includes(slot.role)).map((slot) => slot.label) ?? [];
       return `Adicione: ${labels.join(', ') || missingMedia.join(', ')}.`;
     }
-    if (promptRequired && draft.prompt.trim() === '') return 'Descreva a cena no prompt.';
+    if (promptRequired && draft.prompt.trim() === '') return isAudio ? 'Digite o texto da narração.' : 'Descreva a cena no prompt.';
     if (draft.prompt.length > maxChars) return `O prompt passou do limite de ${maxChars} caracteres.`;
     if (supportsNegative && draft.negativePrompt.length > maxChars) return `O prompt negativo passou do limite de ${maxChars} caracteres.`;
     if (planQuery.isError) return toApiError(planQuery.error).message;
@@ -329,6 +374,7 @@ export function GenerateWizard({
     modelsQuery.isError,
     modelsQuery.error,
     selectedModel,
+    isAudio,
     mode,
     missingMedia,
     promptRequired,
@@ -368,18 +414,23 @@ export function GenerateWizard({
   };
 
   const handleSubmit = () => {
-    if (disabledReason || !selectedModel || !mode) return;
-    const params: Record<string, unknown> = { aspectRatio: format.aspectRatio, resolution: format.resolution };
-    if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
-    if (supportsSteps && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
-    if (supportsSeed && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
-    const quantization = (draft.advanced.quantization ?? '').trim();
-    if (quantizationSpec && quantization !== '') params['quantization'] = quantization;
-    const media = effectiveRoles.map((role) => ({ role, assetId: draft.media[role] as string }));
+    if (disabledReason || !selectedModel || (!isAudio && !mode)) return;
+    let params: Record<string, unknown>;
+    if (isAudio) {
+      params = buildAudioParams(audioSpecs, draft.audioParams);
+    } else {
+      params = { aspectRatio: format.aspectRatio, resolution: format.resolution };
+      if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
+      if (supportsSteps && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
+      if (supportsSeed && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
+      const quantization = (draft.advanced.quantization ?? '').trim();
+      if (quantizationSpec && quantization !== '') params['quantization'] = quantization;
+    }
+    const media = isAudio ? [] : effectiveRoles.map((role) => ({ role, assetId: draft.media[role] as string }));
     const payload: GenerationCreatePayload = {
       kind,
       modelId: selectedModel.id,
-      mode: mode.id,
+      ...(mode ? { mode: mode.id } : {}),
       prompt: draft.prompt,
       ...(supportsNegative && draft.negativePrompt.trim() ? { negativePrompt: draft.negativePrompt } : {}),
       params,
@@ -389,6 +440,14 @@ export function GenerateWizard({
   };
 
   const selectedId = selectedModel?.id ?? null;
+  const audioSummary = isAudio
+    ? [
+        audioOptionLabel(selectedModel, 'voice', plan?.params['voice']),
+        audioOptionLabel(selectedModel, 'emotion', plan?.params['emotion']),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
 
   return (
     <div className="space-y-3">
@@ -397,15 +456,23 @@ export function GenerateWizard({
           <TypeCards kind={kind} onChange={changeKind} />
         </StepSection>
 
-        <StepSection
-          step={2}
-          title="Tamanho e tempo"
-          hint={kind === 'video' ? 'Proporção, qualidade e duração do clipe.' : 'Proporção e qualidade da imagem.'}
-        >
-          <FormatStep model={selectedModel} kind={kind} format={format} onChange={changeFormat} />
-        </StepSection>
+        {isAudio ? (
+          <StepSection step={2} title="Duração" hint="A narração não tem tamanho fixo — a duração vem do texto e da velocidade.">
+            <p className="rounded-xl border border-dashed border-line px-3.5 py-3 text-xs text-muted">
+              Sem proporção nem qualidade para escolher: o áudio sai em WAV 22 kHz mono, com duração proporcional ao texto (uma narração de 200 caracteres fica em torno de 15 s).
+            </p>
+          </StepSection>
+        ) : (
+          <StepSection
+            step={2}
+            title="Tamanho e tempo"
+            hint={kind === 'video' ? 'Proporção, qualidade e duração do clipe.' : 'Proporção e qualidade da imagem.'}
+          >
+            <FormatStep model={selectedModel} kind={kind} format={format} onChange={changeFormat} />
+          </StepSection>
+        )}
 
-        <StepSection step={3} title="Escolha o modelo" hint="Só aparecem modelos compatíveis com o motor atual e com a sua GPU.">
+        <StepSection step={3} title="Escolha o modelo" hint="Só aparecem modelos compatíveis com o motor atual e com a sua GPU (ou CPU, no caso de áudio).">
           <ModelStep
             models={models}
             loading={modelsQuery.isLoading}
@@ -417,27 +484,39 @@ export function GenerateWizard({
           />
         </StepSection>
 
-        <StepSection
-          step={4}
-          title="Referências"
-          hint={
-            selectedModel && optionalSlot && slots.length === 0
-              ? 'Opcional: uma imagem inicial muda o modo de geração (ex.: imagem para vídeo).'
-              : 'Opcional — os campos mudam conforme o modelo e o modo.'
-          }
-        >
-          <ReferenceStep
-            slots={slots}
-            optionalSlot={optionalSlot}
-            media={draft.media}
-            modeLabel={plan?.modeLabel ?? mode?.label ?? null}
-            maxMb={maxMb}
-            onPick={handlePickMedia}
-            onClear={handleClearMedia}
-          />
-        </StepSection>
+        {isAudio ? (
+          <StepSection step={4} title="Referências" hint="A narração é gerada só a partir do texto — não precisa de imagens de referência.">
+            <p className="rounded-xl border border-dashed border-line px-3.5 py-3 text-xs text-muted">
+              Voz, emoção e prosódia são ajustadas no passo 5, logo abaixo do texto.
+            </p>
+          </StepSection>
+        ) : (
+          <StepSection
+            step={4}
+            title="Referências"
+            hint={
+              selectedModel && optionalSlot && slots.length === 0
+                ? 'Opcional: uma imagem inicial muda o modo de geração (ex.: imagem para vídeo).'
+                : 'Opcional — os campos mudam conforme o modelo e o modo.'
+            }
+          >
+            <ReferenceStep
+              slots={slots}
+              optionalSlot={optionalSlot}
+              media={draft.media}
+              modeLabel={plan?.modeLabel ?? mode?.label ?? null}
+              maxMb={maxMb}
+              onPick={handlePickMedia}
+              onClear={handleClearMedia}
+            />
+          </StepSection>
+        )}
 
-        <StepSection step={5} title="Descreva a cena" hint="Quanto mais específico o prompt, mais perto do que você quer.">
+        <StepSection
+          step={5}
+          title={isAudio ? 'Texto e voz da narração' : 'Descreva a cena'}
+          hint={isAudio ? 'Escreva o texto, escolha a voz e a emoção — tudo gerado no seu computador.' : 'Quanto mais específico o prompt, mais perto do que você quer.'}
+        >
           <PromptStep
             prompt={draft.prompt}
             negativePrompt={draft.negativePrompt}
@@ -452,6 +531,10 @@ export function GenerateWizard({
             supportsSteps={supportsSteps}
             stepsSpec={stepsSpec}
             quantizationSpec={quantizationSpec}
+            audioMode={isAudio}
+            audioSpecs={audioSpecs}
+            audioValues={draft.audioParams}
+            onChangeAudioParam={draft.setAudioParam}
             onChangePrompt={draft.setPrompt}
             onChangeNegative={draft.setNegativePrompt}
           />
@@ -463,6 +546,7 @@ export function GenerateWizard({
           kind={kind}
           format={format}
           etaSec={etaSec}
+          audioSummary={audioSummary}
           notice={notice}
           disabledReason={disabledReason}
           submitting={submitting}

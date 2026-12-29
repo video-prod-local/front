@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clapperboard, Cpu, Film, Image as ImageIcon, ListChecks, Sparkles } from 'lucide-react';
+import { AudioLines, Clapperboard, Cpu, Film, Image as ImageIcon, ListChecks, Sparkles } from 'lucide-react';
 import { generationApi } from '../../../services/generationApi.ts';
 import { projectApi } from '../../../services/projectApi.ts';
 import { useEngineStatus } from '../../../hooks/useEngineStatus.ts';
@@ -46,11 +46,11 @@ export default function DashboardPage() {
       <div>
         <h2 className="font-display text-2xl font-semibold text-ink">Seu estúdio está pronto.</h2>
         <p className="mt-1 text-sm text-muted">
-          Gere imagens e vídeos na sua GPU com um formulário simples — ou use um projeto para garantir que o vídeo saia exatamente como você aprovou.
+          Gere imagens, vídeos e narrações na sua máquina com um formulário simples — ou use um projeto para garantir que o vídeo saia exatamente como você aprovou.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-3">
         <Card className="relative overflow-hidden p-5">
           <div className="absolute -right-8 -top-8 size-36 rounded-full bg-primary/15 blur-2xl" aria-hidden="true" />
           <div className="flex items-start gap-3">
@@ -78,6 +78,22 @@ export default function DashboardPage() {
               <p className="mt-1 text-xs text-muted">Imagem em qualquer proporção, com referência opcional para guiar o resultado.</p>
               <Button variant="secondary" className="mt-3" onClick={() => startNew('image')}>
                 <Sparkles className="size-4" aria-hidden="true" /> Gerar imagem
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="relative overflow-hidden p-5">
+          <div className="absolute -right-8 -top-8 size-36 rounded-full bg-info/10 blur-2xl" aria-hidden="true" />
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-surface-2 text-ink">
+              <AudioLines className="size-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-display text-base font-semibold text-ink">Nova narração</h3>
+              <p className="mt-1 text-xs text-muted">Texto para áudio com voz, emoção, velocidade, tom, volume e pausas ajustáveis.</p>
+              <Button variant="secondary" className="mt-3" onClick={() => startNew('audio')}>
+                <Sparkles className="size-4" aria-hidden="true" /> Gerar narração
               </Button>
             </div>
           </div>
@@ -192,6 +208,10 @@ export default function DashboardPage() {
                     {asset ? (
                       asset.mediaKind === 'video' ? (
                         <video muted playsInline preload="metadata" src={asset.url} className="h-full w-full object-cover" />
+                      ) : asset.mediaKind === 'audio' ? (
+                        <span className="flex size-full items-center justify-center bg-surface-2 text-primary">
+                          <AudioLines className="size-6" aria-hidden="true" />
+                        </span>
                       ) : (
                         <img src={asset.url} alt="" className="h-full w-full object-cover" />
                       )

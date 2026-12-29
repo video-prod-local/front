@@ -6,6 +6,7 @@ export interface EngineStatus {
     engineMode: 'mock' | 'local';
     python: string;
     script: string;
+    audioScript: string;
     libsDir: string;
     device: 'auto' | 'dml' | 'cpu';
     timeoutSec: number;
@@ -15,6 +16,9 @@ export interface EngineStatus {
     contextTokens: number;
     contextDir: string;
     forceTier: string | null;
+    poolEnabled: boolean;
+    idleUnloadSec: number;
+    loadedModels: string[];
     memoryNote: string;
   };
   hub: {
