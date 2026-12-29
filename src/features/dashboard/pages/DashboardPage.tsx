@@ -116,7 +116,7 @@ export default function DashboardPage() {
             <Sparkles className="size-3.5" aria-hidden="true" /> Motor
           </div>
           <div className="mt-1.5 flex items-center gap-2">
-            {engine.isError ? <Badge tone="danger">API offline</Badge> : data ? <Badge tone={data.engine.isMock ? 'warning' : data.comfy.ok ? 'success' : 'danger'}>{data.engine.isMock ? 'Simulado' : data.comfy.ok ? 'ComfyUI online' : 'ComfyUI offline'}</Badge> : <Skeleton className="h-5 w-24" />}
+            {engine.isError ? <Badge tone="danger">API offline</Badge> : data ? <Badge tone={data.engine.isMock ? 'warning' : data.engine.ok ? 'success' : 'warning'}>{data.engine.isMock ? 'Simulado' : data.engine.ok ? 'Runtime local' : 'Runtime local · sem modelo'}</Badge> : <Skeleton className="h-5 w-24" />}
           </div>
           <Link to="/engine" className="mt-2 inline-block text-[11px] font-medium text-primary hover:underline">
             Ver diagnóstico do motor

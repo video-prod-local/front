@@ -34,7 +34,7 @@ export function ProgressPanel({
         <span className="font-mono text-2xl font-semibold text-ink">{Math.round(progress)}%</span>
         <div className="flex items-center gap-1.5 text-[11px] text-muted">
           {estimated ? (
-            <span className="rounded-full border border-line bg-surface-2 px-1.5 py-0.5 font-medium" title="Progresso estimado pelo tempo previsto — o ComfyUI ainda não reportou steps reais.">
+            <span className="rounded-full border border-line bg-surface-2 px-1.5 py-0.5 font-medium" title="Progresso estimado pelo tempo previsto — o runtime ainda não reportou steps reais.">
               estimativa
             </span>
           ) : null}

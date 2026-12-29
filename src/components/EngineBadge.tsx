@@ -25,13 +25,13 @@ export function EngineBadge() {
       </Badge>
     );
   }
-  return data.comfy.ok ? (
-    <Badge tone="success" dot>
-      ComfyUI online
+  return data.engine.ok ? (
+    <Badge tone="success" dot title={data.engine.note}>
+      Runtime local
     </Badge>
   ) : (
-    <Badge tone="danger" dot>
-      ComfyUI offline
+    <Badge tone="warning" dot title={data.engine.note}>
+      Runtime local · sem modelo
     </Badge>
   );
 }

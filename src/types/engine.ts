@@ -1,8 +1,26 @@
 export interface EngineStatus {
   version: string;
   environment: string;
-  engine: { mode: 'mock' | 'comfy'; ok: boolean; isMock: boolean; note: string };
-  comfy: { url: string; apiPrefix: string; ok: boolean; phase: string; note: string };
+  engine: { mode: 'mock' | 'local'; ok: boolean; isMock: boolean; note: string };
+  runtime: {
+    engineMode: 'mock' | 'local';
+    python: string;
+    script: string;
+    libsDir: string;
+    device: 'auto' | 'dml' | 'cpu';
+    timeoutSec: number;
+    modelsDir: string;
+    installedModels: string[];
+  };
+  hub: {
+    baseUrl: string;
+    mirrorUrl: string | null;
+    modelsDir: string;
+    modelsRoot: string;
+    total: number;
+    installed: number;
+    note: string;
+  };
   catalog: {
     provider: string;
     engineMode: string;
@@ -11,7 +29,7 @@ export interface EngineStatus {
     issues: Array<{ file: string; message: string }>;
   };
   ffmpeg: { available: boolean; version: string | null; drawtext: boolean; path: string };
-  llm: { mode: string; baseUrl: string; model: string };
+  llm: { mode: string; model: string };
   qa: { mode: string };
   storage: { dir: string; dataFile: string };
   queue: { active: number; maxConcurrent: number; workerEnabled: boolean; pollMs: number };

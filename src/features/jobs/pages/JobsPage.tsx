@@ -38,6 +38,7 @@ const TYPE_LABEL: Record<JobRecord['type'], string> = {
   generation: 'Take',
   workflow: 'Fluxo',
   scene: 'Cena',
+  model_install: 'Modelo',
 };
 
 export default function JobsPage() {

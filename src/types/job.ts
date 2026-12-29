@@ -1,5 +1,5 @@
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
-export type JobType = 'workflow' | 'scene' | 'generation';
+export type JobType = 'workflow' | 'scene' | 'generation' | 'model_install';
 
 export interface JobLogEntry {
   at: string;

@@ -17,7 +17,7 @@ export interface ParamSpec {
   ui?: ParamUi;
   group?: ParamGroup;
   visibleIf?: string;
-  comfyChoices?: string;
+  runtimeKey?: string;
   description?: string;
 }
 
@@ -69,7 +69,7 @@ export interface CatalogPlan {
   modelId: string;
   modelName: string;
   kind: GenerationKind;
-  provider: 'mock' | 'comfy';
+  provider: 'mock' | 'local';
   mode: string;
   modeLabel: string;
   params: Record<string, unknown>;

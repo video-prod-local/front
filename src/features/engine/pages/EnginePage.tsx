@@ -1,17 +1,18 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Cpu, Database, Film, HardDrive, ListChecks, RefreshCw, Server, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cpu, Database, Film, HardDrive, ListChecks, RefreshCw, Server, TerminalSquare, XCircle } from 'lucide-react';
 import { useEngineStatus } from '../../../hooks/useEngineStatus.ts';
 import { toApiError } from '../../../services/apiClient.ts';
 import { Card, CardHeader } from '../../../components/ui/Card.tsx';
 import { Badge } from '../../../components/ui/Badge.tsx';
 import { Button } from '../../../components/ui/Button.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
+import { ModelHub } from '../components/ModelHub.tsx';
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-3 py-1.5 text-xs">
-      <span className="text-muted">{label}</span>
-      <span className="text-right font-mono text-[11px] text-ink">{value}</span>
+      <span className="shrink-0 text-muted">{label}</span>
+      <span className="min-w-0 break-all text-right font-mono text-[11px] text-ink">{value}</span>
     </div>
   );
 }
@@ -48,13 +49,16 @@ export default function EnginePage() {
   }
 
   const status = query.data;
+  const localMode = !status.engine.isMock;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-semibold text-ink">Motor</h2>
-          <p className="mt-1 text-sm text-muted">Diagnóstico do motor de geração, catálogo de modelos, ffmpeg e armazenamento local.</p>
+          <p className="mt-1 text-sm text-muted">
+            Runtime próprio de inferência, Hub de modelos, FFmpeg e armazenamento — tudo na sua máquina, sem ComfyUI e sem nuvem em tempo de geração.
+          </p>
         </div>
         <Button variant="outline" onClick={() => void query.refetch()} loading={query.isFetching}>
           <RefreshCw className="size-4" aria-hidden="true" /> Testar conexão
@@ -65,7 +69,14 @@ export default function EnginePage() {
         <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs text-warning">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div>
-            <strong className="font-semibold">Modo simulado ativo.</strong> {status.engine.note}
+            <strong className="font-semibold">Modo simulado ativo (ENGINE_MODE=mock).</strong> {status.engine.note}
+          </div>
+        </div>
+      ) : status.runtime.installedModels.length === 0 ? (
+        <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs text-warning">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <div>
+            <strong className="font-semibold">Modo local sem modelos instalados.</strong> Baixe um modelo no Hub abaixo para habilitar a geração real.
           </div>
         </div>
       ) : null}
@@ -75,28 +86,40 @@ export default function EnginePage() {
           <CardHeader
             title="Motor"
             icon={<Cpu className="size-4" aria-hidden="true" />}
-            action={<Badge tone={status.engine.isMock ? 'warning' : status.engine.ok ? 'success' : 'danger'}>{status.engine.isMock ? 'Simulado' : status.engine.ok ? 'Online' : 'Offline'}</Badge>}
+            action={
+              <Badge tone={status.engine.isMock ? 'warning' : status.engine.ok ? 'success' : 'danger'}>
+                {status.engine.isMock ? 'Simulado' : status.engine.ok ? 'Runtime local' : 'Sem modelo'}
+              </Badge>
+            }
           />
           <div className="mt-3 divide-y divide-line">
             <Row label="Modo (ENGINE_MODE)" value={status.engine.mode} />
             <Row label="Versão da API" value={status.version} />
-            <Row label="Ambiente" value={status.environment} />
             <Row label="Fila ativa" value={`${status.queue.active} · máx. ${status.queue.maxConcurrent} por vez`} />
             <Row label="Worker" value={status.queue.workerEnabled ? `ligado (poll ${status.queue.pollMs} ms)` : 'desligado'} />
           </div>
+          <p className="mt-2 text-[11px] text-muted">{status.engine.note}</p>
         </Card>
 
         <Card className="p-4">
           <CardHeader
-            title="ComfyUI"
-            icon={<Server className="size-4" aria-hidden="true" />}
-            action={<Badge tone={status.comfy.ok ? 'success' : 'neutral'}>{status.comfy.phase}</Badge>}
+            title="Runtime local"
+            icon={<TerminalSquare className="size-4" aria-hidden="true" />}
+            action={<Badge tone={localMode ? 'success' : 'neutral'}>{localMode ? 'Ativo' : 'Aguardando (mock)'}</Badge>}
           />
           <div className="mt-3 divide-y divide-line">
-            <Row label="URL" value={status.comfy.url} />
-            <Row label="Prefixo da API" value={status.comfy.apiPrefix} />
+            <Row label="Python (RUNTIME_PYTHON)" value={status.runtime.python} />
+            <Row label="Script" value={status.runtime.script} />
+            <Row label="Bibliotecas (RUNTIME_LIBS_DIR)" value={status.runtime.libsDir} />
+            <Row label="Dispositivo" value={status.runtime.device === 'auto' ? 'auto (DirectML → CPU)' : status.runtime.device} />
+            <Row label="Timeout" value={`${status.runtime.timeoutSec} s`} />
+            <Row label="Pasta de modelos" value={status.runtime.modelsDir} />
+            <Row label="Modelos instalados" value={status.runtime.installedModels.length > 0 ? status.runtime.installedModels.join(', ') : 'nenhum'} />
           </div>
-          <p className="mt-2 text-[11px] text-muted">{status.comfy.note}</p>
+          <p className="mt-2 text-[11px] text-muted">
+            Processo Python filho controlado pela API (<code className="font-mono">runtime/estudio_runtime.py</code>), com torch/diffusers e DirectML na GPU AMD (ou CPU).
+            {' '}Nada de ComfyUI: o runtime e os modelos são gerenciados pelo próprio Estúdio.
+          </p>
         </Card>
 
         <Card className="p-4">
@@ -121,7 +144,7 @@ export default function EnginePage() {
             <Row label="drawtext (texto no vídeo)" value={status.ffmpeg.drawtext ? 'sim' : 'não'} />
           </div>
           {!status.ffmpeg.available ? (
-            <p className="mt-2 text-[11px] text-danger">Instale o ffmpeg ou ajuste FFMPEG_PATH no API/.env — sem ele, takes de vídeo falham com FFMPEG_UNAVAILABLE.</p>
+            <p className="mt-2 text-[11px] text-danger">Instale o ffmpeg ou ajuste FFMPEG_PATH no API/.env — sem ele, vídeos mock e montagem de projetos falham com FFMPEG_UNAVAILABLE.</p>
           ) : null}
         </Card>
 
@@ -155,7 +178,8 @@ export default function EnginePage() {
               <p className="text-[11px] text-muted">Nenhum problema de YAML/template detectado.</p>
             )}
             <p className="text-[11px] text-faint">
-              GPU de referência para testes: AMD Radeon RX 580 2048SP (8 GB). Modelos reais só entram no catálogo com <code className="font-mono">minVramGb</code> compatível.
+              GPU de referência para testes: AMD Radeon RX 580 2048SP (8 GB). Modelos reais só entram no catálogo com <code className="font-mono">minVramGb</code> compatível e
+              benchmark registrado.
             </p>
           </div>
         </Card>
@@ -173,25 +197,29 @@ export default function EnginePage() {
           </div>
         </Card>
 
-        <Card className="p-4">
-          <CardHeader title="LLM e QA (Fase 3)" />
+        <Card className="p-4 md:col-span-2">
+          <CardHeader title="Hub e LLM/QA" icon={<Server className="size-4" aria-hidden="true" />} />
           <div className="mt-3 divide-y divide-line">
+            <Row label="Origem dos downloads (MODEL_HUB_BASE_URL)" value={status.hub.baseUrl} />
+            <Row label="Espelho (fallback)" value={status.hub.mirrorUrl ?? 'não configurado'} />
+            <Row label="Modelos instalados / instaláveis" value={`${status.hub.installed}/${status.hub.total}`} />
             <Row label="LLM" value={`${status.llm.mode} · ${status.llm.model}`} />
-            <Row label="Endpoint LLM" value={status.llm.baseUrl} />
             <Row label="QA" value={status.qa.mode} />
           </div>
-          <p className="mt-2 text-[11px] text-muted">Roteiro por LLM local e QA por VLM entram junto com os projetos (Fases 2–3).</p>
+          <p className="mt-2 text-[11px] text-muted">{status.hub.note}</p>
         </Card>
       </div>
 
+      <ModelHub />
+
       <Card className="p-5">
-        <CardHeader title="Para ir além do mock" description="Ordem sugerida quando os projetos e o motor real forem conectados." />
+        <CardHeader title="Como habilitar um modelo real (sem ComfyUI)" description="Passos para gerar de verdade com o runtime próprio na sua GPU." />
         <ol className="mt-4 space-y-2.5 text-sm text-muted">
           {[
-            'Mantenha o ffmpeg instalado e no PATH (ou ajuste FFMPEG_PATH) — necessário para vídeos mock e para a montagem final.',
-            'Instale o ComfyUI na sua GPU (RX 580 2048SP, 8 GB) e baixe apenas modelos que caibam em 8 GB de VRAM (minVramGb ≤ 8).',
-            'Na Fase 3, ajuste ENGINE_MODE=comfy e COMFY_URL no API/.env — o progresso real virá do WebSocket do ComfyUI.',
-            'Os pesos e node packs de cada modelo serão declarados no catálogo (catalog/models + catalog/workflows) com licença revisada.',
+            'No Hub de modelos acima, clique em Instalar no modelo desejado (ex.: DreamShaper 8, ~2,1 GB). O download vai direto do repositório público para API/models/<modelo>/, com retomada e verificação.',
+            'O runtime local usa um Python com torch; no Windows com GPU AMD, torch-directml (RUNTIME_PYTHON no API/.env). As bibliotecas diffusers/transformers ficam isoladas em API/runtime/pylibs — o script scripts/setup_runtime.ps1 prepara tudo.',
+            'Ajuste ENGINE_MODE=local no API/.env e reinicie a API. No Gerador, o modelo instalado aparece disponível e o progresso real (passos do sampler) vem do nosso runtime.',
+            'Sem GPU compatível? O runtime cai para CPU automaticamente (mais lento). Modelos com minVramGb acima da sua VRAM ficam desabilitados com motivo.',
           ].map((step, index) => (
             <li key={step} className="flex gap-3">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 font-mono text-[11px] font-bold text-accent">{index + 1}</span>
