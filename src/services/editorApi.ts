@@ -1,5 +1,6 @@
 import { deleteData, getData, patchData, postData } from './apiClient.ts';
 import type { EditorCreatePayload, EditorProjectView, EditorUpdatePayload } from '../types/editor.ts';
+import type { AssetView } from '../types/asset.ts';
 import type { JobRecord } from '../types/job.ts';
 
 export const editorApi = {
@@ -20,5 +21,9 @@ export const editorApi = {
   },
   exportVideo(editorProjectId: string): Promise<{ job: JobRecord; editorProject: EditorProjectView }> {
     return postData<{ job: JobRecord; editorProject: EditorProjectView }>(`/editor/${encodeURIComponent(editorProjectId)}/export`, {});
+  },
+  /** Extrai um frame do clipe (vídeo/imagem) como asset `reference` para usar no Gerador. */
+  frame(editorProjectId: string, payload: { clipId: string; timeSec?: number }): Promise<AssetView> {
+    return postData<AssetView>(`/editor/${encodeURIComponent(editorProjectId)}/frame`, payload, { timeout: 60_000 });
   },
 };

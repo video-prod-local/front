@@ -41,6 +41,7 @@ const TYPE_LABEL: Record<JobRecord['type'], string> = {
   model_install: 'Modelo',
   reference_analyze: 'Referência',
   editor_export: 'Editor (exportação)',
+  asset_upscale: 'Ampliação (upscale)',
 };
 
 export default function JobsPage() {

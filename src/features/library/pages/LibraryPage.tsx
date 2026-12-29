@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AudioLines, Download, Image as ImageIcon, Images, Loader2, Trash2 } from 'lucide-react';
+import { AudioLines, Download, Image as ImageIcon, Images, Loader2, Maximize2, Trash2 } from 'lucide-react';
 import type { AssetView } from '../../../types/asset.ts';
 import { assetApi } from '../../../services/assetApi.ts';
 import { generationApi } from '../../../services/generationApi.ts';
@@ -90,6 +90,16 @@ export default function LibraryPage() {
       void queryClient.invalidateQueries({ queryKey: ['library'] });
       void queryClient.invalidateQueries({ queryKey: ['assets'] });
       void queryClient.invalidateQueries({ queryKey: ['generations'] });
+    },
+    onError: (error) => toast.error(toApiError(error).message),
+  });
+
+  const upscaleMutation = useMutation({
+    mutationFn: ({ assetId, factor }: { assetId: string; factor: 2 | 4 }) => assetApi.upscale(assetId, factor),
+    onSuccess: (_result, variables) => {
+      toast.success(`Ampliação ${variables.factor}× enfileirada — o novo arquivo aparece na Biblioteca em instantes.`);
+      window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['library'] }), 1500);
+      window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['library'] }), 5000);
     },
     onError: (error) => toast.error(toApiError(error).message),
   });
@@ -197,6 +207,26 @@ export default function LibraryPage() {
                         <Button size="sm" variant="ghost" onClick={() => useAsReference(asset)} title="Usar como imagem inicial no gerador">
                           <ImageIcon className="size-3.5" aria-hidden="true" /> Usar como referência
                         </Button>
+                      ) : null}
+                      {(asset.mediaKind === 'image' || asset.mediaKind === 'video') && asset.mime !== 'image/svg+xml' ? (
+                        <>
+                          {([2, 4] as const).map((factor) => (
+                            <Button
+                              key={factor}
+                              size="sm"
+                              variant="ghost"
+                              loading={
+                                upscaleMutation.isPending &&
+                                upscaleMutation.variables?.assetId === asset.assetId &&
+                                upscaleMutation.variables?.factor === factor
+                              }
+                              onClick={() => upscaleMutation.mutate({ assetId: asset.assetId, factor })}
+                              title={`Ampliar ${factor}× (upscale por ffmpeg/lanczos) — cria uma cópia na Biblioteca`}
+                            >
+                              <Maximize2 className="size-3.5" aria-hidden="true" /> {factor}×
+                            </Button>
+                          ))}
+                        </>
                       ) : null}
                       <Button
                         size="sm"

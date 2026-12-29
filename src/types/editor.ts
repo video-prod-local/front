@@ -7,6 +7,7 @@ export type EditorClipKind = 'video' | 'image' | 'audio' | 'text';
 export type EditorResolution = '480p' | '720p';
 export type EditorFontSize = 'small' | 'medium' | 'large';
 export type EditorTextPosition = 'top' | 'center' | 'bottom';
+export type EditorTransition = 'none' | 'fade';
 
 export interface EditorClip {
   clipId: string;
@@ -21,6 +22,8 @@ export interface EditorClip {
   text: string;
   fontSize: EditorFontSize;
   position: EditorTextPosition;
+  /** Transição do clipe de vídeo/imagem (texto/áudio usam sempre 'none'). */
+  transition: EditorTransition;
   name: string;
 }
 

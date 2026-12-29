@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   AudioLines,
+  Camera,
   Copy,
   Download,
   Film,
@@ -14,13 +15,16 @@ import {
   RefreshCw,
   Trash2,
   Type as TypeIcon,
+  Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { EditorClip, EditorClipInput, EditorFontSize, EditorTextPosition, EditorUpdatePayload } from '../../../types/editor.ts';
+import type { EditorClip, EditorClipInput, EditorFontSize, EditorTextPosition, EditorTransition, EditorUpdatePayload } from '../../../types/editor.ts';
 import type { AssetView } from '../../../types/asset.ts';
 import { editorApi } from '../../../services/editorApi.ts';
 import { assetApi } from '../../../services/assetApi.ts';
 import { toApiError } from '../../../services/apiClient.ts';
+import { useEngineStatus } from '../../../hooks/useEngineStatus.ts';
+import { useGenerationDraft } from '../../../stores/generationDraftStore.ts';
 import { Badge } from '../../../components/ui/Badge.tsx';
 import { Button } from '../../../components/ui/Button.tsx';
 import { Card, CardHeader } from '../../../components/ui/Card.tsx';
@@ -214,6 +218,7 @@ function TrackRow({
   span,
   selectedId,
   onSelect,
+  onMove,
 }: {
   label: string;
   icon: ReactNode;
@@ -222,36 +227,87 @@ function TrackRow({
   span: number;
   selectedId: string | null;
   onSelect: (clipId: string) => void;
+  onMove: (clipId: string, startSec: number) => void;
 }) {
+  const laneRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ clipId: string; startX: number; origStart: number; moved: boolean } | null>(null);
+  const [drag, setDrag] = useState<{ clipId: string; startSec: number } | null>(null);
   const items = clips.filter((clip) => clip.track === track).sort((a, b) => a.startSec - b.startSec);
+
+  const startForClientX = (clientX: number, info: { startX: number; origStart: number }): number => {
+    const lane = laneRef.current;
+    const width = lane?.clientWidth ?? 1;
+    const pxPerSec = width / Math.max(0.1, span);
+    const raw = info.origStart + (clientX - info.startX) / Math.max(0.001, pxPerSec);
+    return Math.max(0, Math.round(raw * 4) / 4);
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, clip: EditorClip) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { clipId: clip.clipId, startX: event.clientX, origStart: clip.startSec, moved: false };
+    setDrag({ clipId: clip.clipId, startSec: clip.startSec });
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const info = dragRef.current;
+    if (!info) return;
+    if (Math.abs(event.clientX - info.startX) > 3) info.moved = true;
+    if (!info.moved) return;
+    setDrag({ clipId: info.clipId, startSec: startForClientX(event.clientX, info) });
+  };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLButtonElement>, cancelled: boolean) => {
+    const info = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (!info) return;
+    if (cancelled || !info.moved) {
+      if (!cancelled) onSelect(info.clipId);
+      return;
+    }
+    const next = startForClientX(event.clientX, info);
+    if (Math.abs(next - info.origStart) > 0.01) onMove(info.clipId, next);
+    else onSelect(info.clipId);
+  };
+
   return (
     <div className="grid grid-cols-[84px_minmax(0,1fr)] items-stretch gap-2">
       <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
         {icon}
         {label}
       </div>
-      <div className="relative h-12 overflow-hidden rounded-lg border border-line bg-surface-2/60">
+      <div ref={laneRef} className="relative h-12 overflow-hidden rounded-lg border border-line bg-surface-2/60">
         {items.length === 0 ? <span className="absolute inset-0 flex items-center justify-center text-[10px] text-faint">vazio</span> : null}
         {items.map((clip) => {
-          const left = span > 0 ? (Math.max(0, clip.startSec) / span) * 100 : 0;
+          const currentStart = drag?.clipId === clip.clipId ? drag.startSec : Math.max(0, clip.startSec);
+          const left = span > 0 ? (currentStart / span) * 100 : 0;
           const width = span > 0 ? Math.max(2.5, (Math.max(0.1, clip.durationSec) / span) * 100) : 0;
+          const dragging = drag?.clipId === clip.clipId;
+          const end = round3(currentStart + Math.max(0, clip.durationSec));
           return (
             <button
               key={clip.clipId}
               type="button"
-              onClick={() => onSelect(clip.clipId)}
-              style={{ left: `${Math.min(100, left)}%`, width: `${Math.min(100 - Math.min(100, left), width)}%` }}
+              onPointerDown={(event) => onPointerDown(event, clip)}
+              onPointerMove={onPointerMove}
+              onPointerUp={(event) => finishDrag(event, false)}
+              onPointerCancel={(event) => finishDrag(event, true)}
+              style={{ left: `${Math.min(100, left)}%`, width: `${Math.min(100 - Math.min(100, left), width)}%`, touchAction: 'none' }}
               className={cn(
-                'absolute top-1 bottom-1 flex flex-col justify-center overflow-hidden rounded-md border px-1.5 text-left text-[10px] leading-tight transition-shadow',
+                'absolute top-1 bottom-1 flex cursor-grab touch-none select-none flex-col justify-center overflow-hidden rounded-md border px-1.5 text-left text-[10px] leading-tight transition-shadow active:cursor-grabbing',
                 clipColors(clip),
                 selectedId === clip.clipId ? 'z-10 ring-2 ring-primary ring-offset-1 ring-offset-canvas' : 'hover:brightness-110',
+                dragging && 'z-20 opacity-90 shadow-pop',
               )}
-              title={`${clip.name} · ${fmtSec(clip.startSec)} → ${fmtSec(clipEnd(clip))}`}
+              title={`${clip.name} · ${fmtSec(currentStart)} → ${fmtSec(end)} · arraste para mover no tempo (encaixa em 0,25 s)`}
             >
               <span className="truncate font-semibold">{clip.kind === 'text' ? `“${clip.text}”` : clip.name}</span>
               <span className="truncate opacity-70">
                 {fmtSec(clip.durationSec)}
                 {clip.kind === 'video' && clip.speed !== 1 ? ` · ${clip.speed}×` : ''}
+                {clip.transition === 'fade' ? ' · fade' : ''}
                 {clip.kind === 'audio' ? ` · vol ${clip.volume.toFixed(1)}` : ''}
               </span>
             </button>
@@ -292,7 +348,11 @@ function assetTitle(asset: AssetView): string {
 
 export default function EditorWorkspacePage() {
   const { editorProjectId = '' } = useParams();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const draft = useGenerationDraft();
+  const engineQuery = useEngineStatus();
+  const audioInputRef = useRef<HTMLInputElement>(null);
   const query = useQuery({
     queryKey: ['editor', editorProjectId],
     queryFn: () => editorApi.get(editorProjectId),
@@ -304,6 +364,7 @@ export default function EditorWorkspacePage() {
   const [clips, setClips] = useState<EditorClip[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [libFilter, setLibFilter] = useState<'visual' | 'audio'>('visual');
+  const [uploadingAudio, setUploadingAudio] = useState(false);
   const pendingRef = useRef(false);
 
   const updateMutation = useMutation({
@@ -336,6 +397,37 @@ export default function EditorWorkspacePage() {
     },
     onError: (error) => toast.error(toApiError(error).message),
   });
+
+  // Extrai um frame do clipe (vídeo/imagem) e leva como imagem inicial para o Gerador.
+  const frameMutation = useMutation({
+    mutationFn: (clipId: string) => editorApi.frame(editorProjectId, { clipId }),
+    onSuccess: (asset) => {
+      if (draft.kind === 'audio') draft.setKind('video');
+      draft.setMediaRole('start_image', asset.assetId);
+      void queryClient.invalidateQueries({ queryKey: ['assets'] });
+      toast.success('Frame extraído e adicionado como imagem inicial no Gerador.');
+      navigate('/generate');
+    },
+    onError: (error) => toast.error(toApiError(error).message),
+  });
+
+  const handleAudioUpload = async (file: File) => {
+    const maxMb = engineQuery.data?.limits.uploadMaxVideoMb ?? 120;
+    if (file.size > maxMb * 1024 * 1024) {
+      toast.error(`Arquivo muito grande (${(file.size / (1024 * 1024)).toFixed(1)} MB). O limite é ${maxMb} MB.`);
+      return;
+    }
+    setUploadingAudio(true);
+    try {
+      const asset = await assetApi.upload(file);
+      void queryClient.invalidateQueries({ queryKey: ['assets', 'editor-library'] });
+      toast.success(`Áudio “${asset.originalName ?? file.name}” enviado — clique em + para adicionar à trilha.`);
+    } catch (error) {
+      toast.error(toApiError(error).message);
+    } finally {
+      setUploadingAudio(false);
+    }
+  };
 
   const libraryQuery = useQuery({
     queryKey: ['assets', 'editor-library'],
@@ -374,6 +466,7 @@ export default function EditorWorkspacePage() {
         text: '',
         fontSize: 'medium',
         position: 'bottom',
+        transition: 'none',
         name: assetTitle(asset),
       };
       commit([...clips, clip]);
@@ -396,6 +489,7 @@ export default function EditorWorkspacePage() {
       text: '',
       fontSize: 'medium',
       position: 'bottom',
+      transition: 'none',
       name: assetTitle(asset),
     };
     void now;
@@ -418,6 +512,7 @@ export default function EditorWorkspacePage() {
       text: 'Título',
       fontSize: 'medium',
       position: 'bottom',
+      transition: 'none',
       name: 'Título',
     };
     commit([...clips, clip]);
@@ -577,6 +672,32 @@ export default function EditorWorkspacePage() {
               Áudios
             </button>
           </div>
+
+          {libFilter === 'audio' ? (
+            <div className="mt-2">
+              <input
+                ref={audioInputRef}
+                type="file"
+                accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) void handleAudioUpload(file);
+                }}
+              />
+              <Button
+                size="sm"
+                variant="secondary"
+                className="w-full"
+                loading={uploadingAudio}
+                onClick={() => audioInputRef.current?.click()}
+                title="Enviar uma trilha, música ou efeito sonoro (WAV/MP3/OGG/FLAC/M4A) para a Biblioteca e usar na timeline"
+              >
+                <Upload className="size-3.5" aria-hidden="true" /> Enviar trilha / música / SFX
+              </Button>
+            </div>
+          ) : null}
           <div className="mt-3 max-h-[460px] space-y-1.5 overflow-y-auto pr-1">
             {libraryQuery.isLoading ? (
               <p className="py-6 text-center text-xs text-muted">Carregando biblioteca…</p>
@@ -650,6 +771,7 @@ export default function EditorWorkspacePage() {
                 span={span}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
+                onMove={(clipId, startSec) => patchClip(clipId, { startSec })}
               />
               <TrackRow
                 label="Títulos"
@@ -659,6 +781,7 @@ export default function EditorWorkspacePage() {
                 span={span}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
+                onMove={(clipId, startSec) => patchClip(clipId, { startSec })}
               />
               <TrackRow
                 label="Áudio"
@@ -668,6 +791,7 @@ export default function EditorWorkspacePage() {
                 span={span}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
+                onMove={(clipId, startSec) => patchClip(clipId, { startSec })}
               />
             </div>
             {clips.length === 0 ? (
@@ -696,6 +820,17 @@ export default function EditorWorkspacePage() {
                     <Button size="sm" variant="ghost" onClick={() => nudge(selected, 0.5)} title="Atrasar 0,5 s">
                       0,5 s ▶
                     </Button>
+                    {selected.kind === 'video' || selected.kind === 'image' ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        loading={frameMutation.isPending}
+                        onClick={() => frameMutation.mutate(selected.clipId)}
+                        title="Extrair um frame deste clipe e abrir no Gerador como imagem inicial"
+                      >
+                        <Camera className="size-3.5" aria-hidden="true" /> Frame → Gerador
+                      </Button>
+                    ) : null}
                     <Button size="sm" variant="ghost" onClick={() => duplicateClip(selected)} title="Duplicar clipe">
                       <Copy className="size-3.5" aria-hidden="true" /> Duplicar
                     </Button>
@@ -791,6 +926,18 @@ export default function EditorWorkspacePage() {
                     {selected.kind === 'audio' ? (
                       <RangeField label="Volume (0–2)" value={selected.volume} min={0} max={2} step={0.05} onCommit={(value) => patchClip(selected.clipId, { volume: value })} />
                     ) : null}
+                    <label className="block">
+                      <span className="mb-1 block text-[11px] font-medium text-muted">Transição</span>
+                      <select
+                        value={selected.transition ?? 'none'}
+                        onChange={(event) => patchClip(selected.clipId, { transition: event.target.value as EditorTransition })}
+                        className={FIELD_CLASS}
+                        title="Fade de 0,3 s na entrada/saída do clipe. Sobreposto a outro clipe na mesma trilha, vira um cross-dissolve."
+                      >
+                        <option value="none">Corte seco</option>
+                        <option value="fade">Fade 0,3 s (sobreposto = cross-dissolve)</option>
+                      </select>
+                    </label>
                     <div className={selected.kind === 'image' ? 'sm:col-span-2 lg:col-span-4' : 'sm:col-span-2'}>
                       <TextField
                         label="Nome do clipe na timeline"

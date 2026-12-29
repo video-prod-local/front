@@ -1,6 +1,7 @@
-import apiClient, { deleteData, getData } from './apiClient.ts';
+import apiClient, { deleteData, getData, postData } from './apiClient.ts';
 import type { ApiListResponse } from '../types/api.ts';
 import type { AssetView } from '../types/asset.ts';
+import type { JobRecord } from '../types/job.ts';
 
 export interface AssetListParams {
   kind?: string;
@@ -29,5 +30,9 @@ export const assetApi = {
   },
   remove(assetId: string): Promise<{ assetId: string; deleted: true }> {
     return deleteData<{ assetId: string; deleted: true }>(`/assets/${encodeURIComponent(assetId)}`);
+  },
+  /** Ampliação (upscale 2×/4×) de imagem/vídeo via ffmpeg (job `asset_upscale`). */
+  upscale(assetId: string, factor: 2 | 4): Promise<{ job: JobRecord; asset: AssetView }> {
+    return postData<{ job: JobRecord; asset: AssetView }>(`/assets/${encodeURIComponent(assetId)}/upscale`, { factor });
   },
 };

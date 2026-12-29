@@ -25,6 +25,7 @@ const TYPE: Record<JobRecord['type'], string> = {
   model_install: 'Modelo',
   reference_analyze: 'Referência',
   editor_export: 'Editor (exportação)',
+  asset_upscale: 'Ampliação (upscale)',
 };
 
 function describeResult(job: JobRecord): string | null {
