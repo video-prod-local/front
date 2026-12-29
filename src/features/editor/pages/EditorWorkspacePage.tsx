@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   AudioLines,
   Camera,
+  Captions,
   Copy,
   Download,
   Film,
@@ -13,6 +14,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Scissors,
   Trash2,
   Type as TypeIcon,
   Upload,
@@ -31,6 +33,7 @@ import { Card, CardHeader } from '../../../components/ui/Card.tsx';
 import { Progress } from '../../../components/ui/Progress.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
 import { cn } from '../../../utils/cn.ts';
+import { countSrtCues, splitClipInTwo } from '../../../utils/editor.ts';
 import { truncate } from '../../../utils/format.ts';
 
 const FIELD_CLASS =
@@ -365,6 +368,8 @@ export default function EditorWorkspacePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [libFilter, setLibFilter] = useState<'visual' | 'audio'>('visual');
   const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [subtitleText, setSubtitleText] = useState('');
+  const subtitleInputRef = useRef<HTMLInputElement>(null);
   const pendingRef = useRef(false);
 
   const updateMutation = useMutation({
@@ -385,9 +390,25 @@ export default function EditorWorkspacePage() {
   useEffect(() => {
     if (!project || pendingRef.current) return;
     setClips(project.clips);
+    setSubtitleText(project.subtitles ?? '');
     setSelectedId((current) => (current && project.clips.some((clip) => clip.clipId === current) ? current : null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.editorProjectId, project?.version]);
+
+  const saveSubtitles = () => {
+    updateMutation.mutate(
+      { subtitles: subtitleText },
+      { onSuccess: () => toast.success('Legendas salvas — serão gravadas na próxima exportação do vídeo.') },
+    );
+  };
+
+  const splitSelected = () => {
+    if (!selected) return;
+    const [left, right] = splitClipInTwo(selected);
+    commit(clips.flatMap((clip) => (clip.clipId === selected.clipId ? [left, right] : [clip])));
+    setSelectedId(right.clipId);
+    toast.success('Clipe dividido em dois na timeline.');
+  };
 
   const exportMutation = useMutation({
     mutationFn: () => editorApi.exportVideo(editorProjectId),
@@ -831,6 +852,15 @@ export default function EditorWorkspacePage() {
                         <Camera className="size-3.5" aria-hidden="true" /> Frame → Gerador
                       </Button>
                     ) : null}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={selected.durationSec < 0.6 || updateMutation.isPending}
+                      onClick={splitSelected}
+                      title="Dividir este clipe em dois no meio (tesoura) — o segundo trecho continua do ponto certo do arquivo"
+                    >
+                      <Scissors className="size-3.5" aria-hidden="true" /> Dividir
+                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => duplicateClip(selected)} title="Duplicar clipe">
                       <Copy className="size-3.5" aria-hidden="true" /> Duplicar
                     </Button>
@@ -969,6 +999,64 @@ export default function EditorWorkspacePage() {
                 Nenhum clipe selecionado. Clique em um bloco da timeline acima para ajustar início, duração, recorte, velocidade, volume ou texto.
               </p>
             )}
+          </Card>
+
+          <Card className="p-3.5">
+            <CardHeader
+              title="Legendas (SRT)"
+              icon={<Captions className="size-4" aria-hidden="true" />}
+              description="Cole o conteúdo .srt ou envie um arquivo — as legendas são gravadas no vídeo exportado (drawtext na base central, até 4 linhas por legenda)."
+              action={<Badge tone={countSrtCues(subtitleText) > 0 ? 'accent' : 'neutral'}>{countSrtCues(subtitleText)} legenda(s)</Badge>}
+            />
+            <div className="mt-3 space-y-2">
+              <input
+                ref={subtitleInputRef}
+                type="file"
+                accept=".srt,text/plain"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  void file
+                    .text()
+                    .then((text) => {
+                      setSubtitleText(text.slice(0, 20_000));
+                      toast.success(`Arquivo de legendas “${file.name}” carregado — clique em Salvar legendas.`);
+                    })
+                    .catch(() => toast.error('Não foi possível ler o arquivo .srt.'));
+                }}
+              />
+              <label htmlFor="editor-subtitles" className="sr-only">
+                Legendas em formato SRT
+              </label>
+              <textarea
+                id="editor-subtitles"
+                value={subtitleText}
+                onChange={(event) => setSubtitleText(event.target.value)}
+                rows={4}
+                maxLength={20_000}
+                spellCheck={false}
+                placeholder={'1\n00:00:00,500 --> 00:00:02,000\nTexto da legenda\n\n2\n00:00:02,200 --> 00:00:04,000\nOutra legenda'}
+                className="w-full resize-y rounded-xl border border-line-strong bg-surface-2 px-3 py-2 font-mono text-[11px] leading-relaxed text-ink placeholder:text-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={updateMutation.isPending && !pendingRef.current}
+                  disabled={subtitleText === (project.subtitles ?? '')}
+                  onClick={saveSubtitles}
+                  title="Salvar as legendas no projeto do Editor (serão gravadas na próxima exportação)"
+                >
+                  Salvar legendas
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => subtitleInputRef.current?.click()} title="Carregar um arquivo .srt">
+                  <Upload className="size-3.5" aria-hidden="true" /> Enviar .srt
+                </Button>
+                <span className="text-[11px] text-faint">Até 20.000 caracteres · linhas longas são quebradas em ~42 caracteres.</span>
+              </div>
+            </div>
           </Card>
         </div>
       </div>

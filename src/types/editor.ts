@@ -41,6 +41,8 @@ export interface EditorProjectView {
   resolution: EditorResolution;
   fps: number;
   clips: EditorClip[];
+  /** Legendas em SRT (opcional) — gravadas com drawtext do ffmpeg na exportação. */
+  subtitles: string;
   exportAssetId: string | null;
   assets: Record<string, AssetView>;
   durationSec: number;
@@ -63,4 +65,5 @@ export interface EditorUpdatePayload {
   resolution?: EditorResolution;
   fps?: 24 | 30;
   clips?: EditorClipInput[];
+  subtitles?: string;
 }
