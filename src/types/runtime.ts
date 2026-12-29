@@ -3,7 +3,7 @@ export type QuantizationOption = 'auto' | '16' | '8' | '4' | '2' | '1';
 export interface LoadedModelView {
   modelId: string;
   name: string;
-  kind: 'image' | 'video' | 'audio' | 'text';
+  kind: 'image' | 'video' | 'audio' | 'text' | 'vision';
   options: { quantization: QuantizationOption; contextTokens: number };
   pipeline: string;
   precision: string;

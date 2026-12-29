@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Download,
   Eject,
+  Eye,
   ExternalLink,
   Gauge,
   HardDriveDownload,
@@ -45,6 +46,7 @@ const KIND_INFO: Record<HubModelView['kind'], { label: string; tone: BadgeTone }
   audio: { label: 'Áudio', tone: 'accent' },
   video: { label: 'Vídeo', tone: 'info' },
   text: { label: 'Texto (LLM)', tone: 'neutral' },
+  vision: { label: 'Visão (VLM)', tone: 'accent' },
 };
 
 const SPEED_INFO: Record<'fast' | 'medium' | 'slow', { label: string; tone: BadgeTone }> = {
@@ -57,13 +59,14 @@ const PIPELINE_LABEL: Record<string, string> = {
   sd15: 'SD 1.5 (diffusers)',
   'sd15-lcm': 'SD 1.5 LCM (4–8 passos)',
   'sd-turbo': 'SD-Turbo (1–4 passos)',
-  animatediff: 'AnimateDiff Lightning (vídeo curto 2 s · 8 fps)',
+  animatediff: 'AnimateDiff Lightning (vídeo curto 2–10 s · 8 fps)',
   piper: 'Piper TTS (ONNX, CPU)',
   kokoro: 'Kokoro-82M (ONNX, CPU, 24 kHz)',
   llm: 'LLM local (transformers, CPU) — roteiro/QA de projetos',
+  vlm: 'VLM local (transformers, CPU) — analisa referências',
 };
 
-type ExplorerFilter = 'all' | 'recommended' | 'image' | 'video' | 'audio' | 'installed';
+type ExplorerFilter = 'all' | 'recommended' | 'image' | 'video' | 'audio' | 'vision' | 'installed';
 
 const FILTERS: Array<{ value: ExplorerFilter; label: string }> = [
   { value: 'all', label: 'Todos' },
@@ -71,6 +74,7 @@ const FILTERS: Array<{ value: ExplorerFilter; label: string }> = [
   { value: 'image', label: 'Imagem' },
   { value: 'video', label: 'Vídeo' },
   { value: 'audio', label: 'Áudio' },
+  { value: 'vision', label: 'Visão' },
   { value: 'installed', label: 'Instalados' },
 ];
 
@@ -199,7 +203,7 @@ export function ModelHub() {
 
   const visibleModels = models.filter((model) => {
     if (filter === 'recommended') return model.recommended;
-    if (filter === 'image' || filter === 'video' || filter === 'audio') return model.kind === filter;
+    if (filter === 'image' || filter === 'video' || filter === 'audio' || filter === 'vision') return model.kind === filter;
     if (filter === 'installed') return model.installed;
     return true;
   });
@@ -275,7 +279,15 @@ export function ModelHub() {
                 : null;
             const kindInfo = KIND_INFO[model.kind];
             const KindIcon =
-              model.kind === 'audio' ? AudioLines : model.kind === 'video' ? Play : model.kind === 'text' ? MessageSquareText : ImageIcon;
+              model.kind === 'audio'
+                ? AudioLines
+                : model.kind === 'video'
+                  ? Play
+                  : model.kind === 'text'
+                    ? MessageSquareText
+                    : model.kind === 'vision'
+                      ? Eye
+                      : ImageIcon;
             const loaded = model.loaded;
             const canLoad =
               model.installed &&
@@ -438,6 +450,12 @@ export function ModelHub() {
                   <p className="mt-2 text-[11px] text-faint">
                     LLM usado nos Projetos (roteiro e QA) quando LLM_MODE=local / QA_MODE=local — roda em CPU sob demanda e lê o contexto do projeto em arquivo; não
                     aparece no Gerador nem precisa ficar carregado no Motor.
+                  </p>
+                ) : null}
+                {model.installed && model.kind === 'vision' && !loaded ? (
+                  <p className="mt-2 text-[11px] text-faint">
+                    Modelo de visão usado nas Referências do Gerador (imagens, vídeos e links): é carregado em CPU só durante cada análise e descarregado em
+                    seguida — não precisa ficar carregado no Motor.
                   </p>
                 ) : null}
 

@@ -8,6 +8,22 @@ export interface DraftFormat {
   durationSec: number;
 }
 
+/** Referência extra do passo 4 (imagem, vídeo ou link) analisada pelo VLM local. */
+export interface DraftReference {
+  /** assetId (imagem/vídeo enviado) ou referenceId (link). */
+  id: string;
+  source: 'asset' | 'link';
+  kind: 'image' | 'video' | 'link';
+  title: string;
+  url: string | null;
+  thumbnailUrl: string | null;
+  /** Descrição gerada na análise — entra no prompt quando `include` e não vazia. */
+  description: string;
+  include: boolean;
+  analyzed: boolean;
+  warning?: string | null;
+}
+
 export interface DraftState {
   kind: GenerationKind;
   formatByKind: Record<GenerationKind, DraftFormat>;
@@ -19,6 +35,8 @@ export interface DraftState {
   audioParams: Record<string, string>;
   /** role do slot → assetId (nunca guardamos blobs no localStorage). */
   media: Record<string, string | null>;
+  /** Referências extras (imagem/vídeo/link) do passo 4 — análise vira texto no prompt. */
+  references: DraftReference[];
   setKind: (kind: GenerationKind) => void;
   setFormat: (kind: GenerationKind, patch: Partial<DraftFormat>) => void;
   setModelId: (kind: GenerationKind, modelId: string | null) => void;
@@ -29,6 +47,10 @@ export interface DraftState {
   resetAudioParams: () => void;
   setMediaRole: (role: string, assetId: string | null) => void;
   clearMedia: () => void;
+  addReference: (reference: DraftReference) => void;
+  updateReference: (id: string, patch: Partial<DraftReference>) => void;
+  removeReference: (id: string) => void;
+  clearReferences: () => void;
   resetAll: () => void;
 }
 
@@ -51,6 +73,7 @@ const INITIAL = {
   advanced: { seed: '', steps: '', quantization: '' },
   audioParams: {} as Record<string, string>,
   media: {} as Record<string, string | null>,
+  references: [] as DraftReference[],
 };
 
 export const useGenerationDraft = create<DraftState>()(
@@ -77,12 +100,22 @@ export const useGenerationDraft = create<DraftState>()(
           return { media: next };
         }),
       clearMedia: () => set({ media: {} }),
+      addReference: (reference) =>
+        set((state) => ({
+          references: state.references.some((item) => item.id === reference.id)
+            ? state.references.map((item) => (item.id === reference.id ? { ...item, ...reference } : item))
+            : [...state.references, reference],
+        })),
+      updateReference: (id, patch) =>
+        set((state) => ({ references: state.references.map((item) => (item.id === id ? { ...item, ...patch } : item)) })),
+      removeReference: (id) => set((state) => ({ references: state.references.filter((item) => item.id !== id) })),
+      clearReferences: () => set({ references: [] }),
       resetAll: () => set({ ...INITIAL }),
     }),
     {
       name: 'estudio-generate-draft',
-      version: 3,
-      // Mantém o rascunho salvo de versões anteriores (v1 sem quantization/áudio; v2 sem áudio).
+      version: 4,
+      // Mantém o rascunho salvo de versões anteriores (v1 sem quantization/áudio; v2 sem áudio; v3 sem referências extras).
       migrate: (persistedState) => {
         const base = (persistedState ?? {}) as Partial<DraftState>;
         const advanced = (base.advanced ?? {}) as Partial<DraftState['advanced']>;
@@ -106,6 +139,7 @@ export const useGenerationDraft = create<DraftState>()(
             quantization: advanced.quantization ?? '',
           },
           audioParams: base.audioParams ?? {},
+          references: Array.isArray(base.references) ? base.references : [],
         } as DraftState;
       },
       partialize: (state) => ({
@@ -117,6 +151,7 @@ export const useGenerationDraft = create<DraftState>()(
         advanced: state.advanced,
         audioParams: state.audioParams,
         media: state.media,
+        references: state.references,
       }),
     },
   ),

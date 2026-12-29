@@ -3,6 +3,7 @@ import { ImagePlus } from 'lucide-react';
 import type { MediaSlotSpec } from '../../../types/catalog.ts';
 import type { AssetView } from '../../../types/asset.ts';
 import { MediaSlot } from './MediaSlot.tsx';
+import { ReferenceBag } from './ReferenceBag.tsx';
 
 export function ReferenceStep({
   slots,
@@ -51,6 +52,7 @@ export function ReferenceStep({
             maxMb={maxMb}
           />
         ))}
+        <ReferenceBag />
       </div>
     );
   }
@@ -58,8 +60,8 @@ export function ReferenceStep({
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted">
-        Só texto — nenhuma referência é obrigatória neste modo.
-        {optionalSlot ? ' Se quiser, adicione uma imagem para guiar a geração.' : ''}
+        Só texto — nenhuma imagem é obrigatória neste modo.
+        {optionalSlot ? ' Se quiser, adicione uma imagem para guiar a geração ou use as referências extras (imagens, vídeos ou links) abaixo.' : ' Você pode adicionar referências extras (imagens, vídeos ou links) abaixo.'}
       </p>
       {optionalSlot && optionalRole ? (
         optionalActive || showOptional ? (
@@ -85,6 +87,7 @@ export function ReferenceStep({
           </button>
         )
       ) : null}
+      <ReferenceBag />
     </div>
   );
 }

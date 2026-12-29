@@ -4,7 +4,7 @@ import type { LoadedModelView } from './runtime.ts';
 export interface HubModelView {
   modelId: string;
   name: string;
-  kind: 'video' | 'image' | 'audio' | 'text';
+  kind: 'video' | 'image' | 'audio' | 'text' | 'vision';
   description: string;
   licenseTier: 'open_permissive' | 'open_restricted' | 'non_commercial';
   minVramGb: number;

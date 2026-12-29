@@ -40,7 +40,8 @@ export interface EngineStatus {
   ffmpeg: { available: boolean; version: string | null; drawtext: boolean; path: string };
   llm: { mode: string; model: string; script?: string };
   qa: { mode: string; model?: string };
+  vlm?: { model: string; script: string; maxFrames: number };
   storage: { dir: string; dataFile: string };
   queue: { active: number; maxConcurrent: number; workerEnabled: boolean; pollMs: number };
-  limits: { uploadMaxImageMb: number; queueMaxActivePerUser: number };
+  limits: { uploadMaxImageMb: number; uploadMaxVideoMb?: number; queueMaxActivePerUser: number };
 }

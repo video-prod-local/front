@@ -427,6 +427,17 @@ export function GenerateWizard({
       if (quantizationSpec && quantization !== '') params['quantization'] = quantization;
     }
     const media = isAudio ? [] : effectiveRoles.map((role) => ({ role, assetId: draft.media[role] as string }));
+    // Referências extras analisadas (imagem/vídeo/link) → descrições entram no prompt (a API respeita o limite).
+    const references = isAudio
+      ? []
+      : draft.references
+          .filter((ref) => ref.include && ref.description.trim() !== '')
+          .slice(0, 8)
+          .map((ref) => ({
+            ...(ref.source === 'asset' ? { assetId: ref.id } : ref.url ? { url: ref.url } : {}),
+            title: ref.title.slice(0, 160),
+            description: ref.description.slice(0, 1200),
+          }));
     const payload: GenerationCreatePayload = {
       kind,
       modelId: selectedModel.id,
@@ -435,6 +446,7 @@ export function GenerateWizard({
       ...(supportsNegative && draft.negativePrompt.trim() ? { negativePrompt: draft.negativePrompt } : {}),
       params,
       ...(media.length > 0 ? { media } : {}),
+      ...(references.length > 0 ? { references } : {}),
     };
     onSubmit(payload);
   };

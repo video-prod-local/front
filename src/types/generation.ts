@@ -40,6 +40,13 @@ export interface GenerationView {
   finishedAt: string | null;
 }
 
+export interface GenerationReferenceInput {
+  assetId?: string;
+  url?: string;
+  title?: string;
+  description: string;
+}
+
 export interface GenerationCreatePayload {
   kind: GenerationKind;
   modelId: string;
@@ -48,6 +55,8 @@ export interface GenerationCreatePayload {
   negativePrompt?: string;
   params?: Record<string, unknown>;
   media?: GenerationMediaRef[];
+  /** Referências extras analisadas: as descrições entram no prompt do take. */
+  references?: GenerationReferenceInput[];
 }
 
 export interface GenerationListParams {
