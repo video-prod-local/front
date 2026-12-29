@@ -10,6 +10,7 @@ import { Button } from '../../../components/ui/Button.tsx';
 import { Card, CardHeader } from '../../../components/ui/Card.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
 import { formatRelative } from '../../../utils/format.ts';
+import { LicenseCard } from '../components/LicenseCard.tsx';
 
 const CATEGORY_LABEL: Record<ApiKeyCategory, string> = {
   hub: 'Hubs de modelos',
@@ -143,6 +144,8 @@ export default function SettingsPage() {
             'As chaves ficam só na sua máquina (API/storage/secrets.json, fora do git). A API nunca devolve a chave em texto claro — só o estado “configurada” e uma versão mascarada.'}
         </div>
       </div>
+
+      <LicenseCard />
 
       {query.isLoading ? (
         <div className="grid gap-3 md:grid-cols-2">
