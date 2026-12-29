@@ -26,4 +26,11 @@ export const editorApi = {
   frame(editorProjectId: string, payload: { clipId: string; timeSec?: number }): Promise<AssetView> {
     return postData<AssetView>(`/editor/${encodeURIComponent(editorProjectId)}/frame`, payload, { timeout: 60_000 });
   },
+  /** Transcreve um clipe de áudio com o Whisper local e gera legendas SRT (salvas no projeto por padrão). */
+  transcribeSubtitles(
+    editorProjectId: string,
+    payload: { clipId?: string; language?: string; save?: boolean } = {},
+  ): Promise<{ srt: string; text: string; cues: number; language: string; model: string; elapsedSec: number; saved: boolean; clipId: string }> {
+    return postData(`/editor/${encodeURIComponent(editorProjectId)}/subtitles/transcribe`, payload, { timeout: 660_000 });
+  },
 };

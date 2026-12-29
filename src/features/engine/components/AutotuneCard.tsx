@@ -81,6 +81,10 @@ export function AutotuneCard() {
           <div className="mt-0.5 text-xs font-medium text-ink">{suggestions.visionModel ?? 'smolvlm-256m-instruct'}</div>
         </div>
         <div className="rounded-lg bg-surface-2 px-3 py-2">
+          <div className="text-[11px] text-faint">Transcrição (legendas SRT)</div>
+          <div className="mt-0.5 text-xs font-medium text-ink">{suggestions.speechModel ?? 'whisper-base'}</div>
+        </div>
+        <div className="rounded-lg bg-surface-2 px-3 py-2">
           <div className="text-[11px] text-faint">Contexto em arquivo</div>
           <div className="mt-0.5 text-xs font-medium text-ink">{suggestions.contextTokens} tokens por take</div>
         </div>

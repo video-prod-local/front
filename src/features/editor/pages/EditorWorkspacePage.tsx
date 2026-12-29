@@ -419,6 +419,22 @@ export default function EditorWorkspacePage() {
     onError: (error) => toast.error(toApiError(error).message),
   });
 
+  // Transcreve o áudio da timeline (primeiro clipe de áudio, ou o selecionado) com o Whisper local → SRT.
+  const transcribeMutation = useMutation({
+    mutationFn: () => {
+      const audioSelected = selected && selected.kind === 'audio' && selected.assetId ? selected.clipId : undefined;
+      return editorApi.transcribeSubtitles(editorProjectId, audioSelected ? { clipId: audioSelected } : {});
+    },
+    onSuccess: (result) => {
+      setSubtitleText(result.srt);
+      void queryClient.invalidateQueries({ queryKey: ['editor', editorProjectId] });
+      toast.success(
+        `Legendas geradas do áudio (${result.cues} trecho${result.cues === 1 ? '' : 's'}, Whisper local ${result.elapsedSec.toFixed(1)} s) e salvas no projeto.`,
+      );
+    },
+    onError: (error) => toast.error(toApiError(error).message),
+  });
+
   // Extrai um frame do clipe (vídeo/imagem) e leva como imagem inicial para o Gerador.
   const frameMutation = useMutation({
     mutationFn: (clipId: string) => editorApi.frame(editorProjectId, { clipId }),
@@ -1054,7 +1070,18 @@ export default function EditorWorkspacePage() {
                 <Button size="sm" variant="ghost" onClick={() => subtitleInputRef.current?.click()} title="Carregar um arquivo .srt">
                   <Upload className="size-3.5" aria-hidden="true" /> Enviar .srt
                 </Button>
-                <span className="text-[11px] text-faint">Até 20.000 caracteres · linhas longas são quebradas em ~42 caracteres.</span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={transcribeMutation.isPending}
+                  onClick={() => transcribeMutation.mutate()}
+                  title="Transcreve o áudio selecionado (ou o primeiro clipe da trilha de áudio) com o Whisper local e preenche as legendas SRT — o modelo é carregado só durante a transcrição e descarregado depois"
+                >
+                  <AudioLines className="size-3.5" aria-hidden="true" /> {transcribeMutation.isPending ? 'Transcrevendo…' : 'Gerar do áudio (Whisper)'}
+                </Button>
+                <span className="text-[11px] text-faint">
+                  Até 20.000 caracteres · linhas longas são quebradas em ~42 caracteres. “Gerar do áudio” usa o Whisper local (instale o Whisper Base no Motor → Explorador se ainda não tiver).
+                </span>
               </div>
             </div>
           </Card>

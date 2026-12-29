@@ -117,6 +117,7 @@ export default function EnginePage() {
             <Row label="Script de áudio (narração)" value={status.runtime.audioScript} />
             <Row label="Script de LLM (roteiro/QA)" value={status.llm.script ?? 'runtime/estudio_llm.py'} />
             <Row label="Script de visão (referências)" value={status.vlm?.script ?? 'runtime/estudio_vlm.py'} />
+            <Row label="Script de transcrição (STT)" value={status.stt?.script ?? 'runtime/estudio_stt.py'} />
             <Row label="Bibliotecas (RUNTIME_LIBS_DIR)" value={status.runtime.libsDir} />
             <Row label="Dispositivo" value={status.runtime.device === 'auto' ? 'auto (DirectML → CPU)' : status.runtime.device} />
             <Row
@@ -232,6 +233,7 @@ export default function EnginePage() {
             <Row label="LLM" value={`${status.llm.mode} · ${status.llm.model}`} />
             <Row label="QA" value={status.qa.mode} />
             <Row label="Visão (referências)" value={`${status.vlm?.model ?? 'smolvlm-256m-instruct'} · ${status.vlm?.maxFrames ?? 3} quadro(s) por vídeo`} />
+            <Row label="Transcrição (STT)" value={`${status.stt?.model ?? 'whisper-base'} · legendas SRT no Editor`} />
           </div>
           <p className="mt-2 text-[11px] text-muted">{status.hub.note}</p>
         </Card>

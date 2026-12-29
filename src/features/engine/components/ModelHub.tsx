@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import {
   AlertTriangle,
   AudioLines,
+  Captions,
   CheckCircle2,
   Download,
   Eject,
@@ -47,6 +48,7 @@ const KIND_INFO: Record<HubModelView['kind'], { label: string; tone: BadgeTone }
   video: { label: 'Vídeo', tone: 'info' },
   text: { label: 'Texto (LLM)', tone: 'neutral' },
   vision: { label: 'Visão (VLM)', tone: 'accent' },
+  speech: { label: 'Fala (STT)', tone: 'info' },
 };
 
 const SPEED_INFO: Record<'fast' | 'medium' | 'slow', { label: string; tone: BadgeTone }> = {
@@ -64,9 +66,10 @@ const PIPELINE_LABEL: Record<string, string> = {
   kokoro: 'Kokoro-82M (ONNX, CPU, 24 kHz)',
   llm: 'LLM local (transformers, CPU) — roteiro/QA de projetos',
   vlm: 'VLM local (transformers, CPU) — analisa referências',
+  stt: 'Whisper (STT, CPU) — transcrição e legendas SRT no Editor',
 };
 
-type ExplorerFilter = 'all' | 'recommended' | 'image' | 'video' | 'audio' | 'vision' | 'installed';
+type ExplorerFilter = 'all' | 'recommended' | 'image' | 'video' | 'audio' | 'vision' | 'speech' | 'installed';
 
 const FILTERS: Array<{ value: ExplorerFilter; label: string }> = [
   { value: 'all', label: 'Todos' },
@@ -75,6 +78,7 @@ const FILTERS: Array<{ value: ExplorerFilter; label: string }> = [
   { value: 'video', label: 'Vídeo' },
   { value: 'audio', label: 'Áudio' },
   { value: 'vision', label: 'Visão' },
+  { value: 'speech', label: 'Fala' },
   { value: 'installed', label: 'Instalados' },
 ];
 
@@ -203,7 +207,7 @@ export function ModelHub() {
 
   const visibleModels = models.filter((model) => {
     if (filter === 'recommended') return model.recommended;
-    if (filter === 'image' || filter === 'video' || filter === 'audio' || filter === 'vision') return model.kind === filter;
+    if (filter === 'image' || filter === 'video' || filter === 'audio' || filter === 'vision' || filter === 'speech') return model.kind === filter;
     if (filter === 'installed') return model.installed;
     return true;
   });
@@ -287,7 +291,9 @@ export function ModelHub() {
                     ? MessageSquareText
                     : model.kind === 'vision'
                       ? Eye
-                      : ImageIcon;
+                      : model.kind === 'speech'
+                        ? Captions
+                        : ImageIcon;
             const loaded = model.loaded;
             const canLoad =
               model.installed &&
@@ -456,6 +462,12 @@ export function ModelHub() {
                   <p className="mt-2 text-[11px] text-faint">
                     Modelo de visão usado nas Referências do Gerador (imagens, vídeos e links): é carregado em CPU só durante cada análise e descarregado em
                     seguida — não precisa ficar carregado no Motor.
+                  </p>
+                ) : null}
+                {model.installed && model.kind === 'speech' && !loaded ? (
+                  <p className="mt-2 text-[11px] text-faint">
+                    Modelo de transcrição (Whisper) usado no Editor em “Legendas → Gerar do áudio”: transcreve o áudio da timeline em português e gera o SRT.
+                    É carregado em CPU só durante cada transcrição e descarregado em seguida — não precisa ficar carregado no Motor.
                   </p>
                 ) : null}
 
