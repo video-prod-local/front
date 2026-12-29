@@ -60,7 +60,8 @@ export default function LibraryPage() {
   });
 
   const items = useMemo(() => {
-    const flat = query.data?.pages.flatMap((page) => page.items) ?? [];
+    // A biblioteca lista takes avulsos e referências; assets de projeto ficam no workspace do projeto.
+    const flat = (query.data?.pages.flatMap((page) => page.items) ?? []).filter((asset) => !asset.projectId);
     if (filter === 'image') return flat.filter((asset) => asset.kind !== 'upload' && asset.kind !== 'reference');
     return flat;
   }, [query.data, filter]);

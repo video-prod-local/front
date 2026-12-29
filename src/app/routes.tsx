@@ -7,6 +7,7 @@ import GeneratePage from '../features/generate/pages/GeneratePage.tsx';
 const LibraryPage = lazy(() => import('../features/library/pages/LibraryPage.tsx'));
 const DashboardPage = lazy(() => import('../features/dashboard/pages/DashboardPage.tsx'));
 const ProjectsPage = lazy(() => import('../features/projects/pages/ProjectsPage.tsx'));
+const ProjectWorkspacePage = lazy(() => import('../features/projects/pages/ProjectWorkspacePage.tsx'));
 const JobsPage = lazy(() => import('../features/jobs/pages/JobsPage.tsx'));
 const EnginePage = lazy(() => import('../features/engine/pages/EnginePage.tsx'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage.tsx'));
@@ -29,6 +30,7 @@ export default function AppRoutes() {
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/projects/:projectId" element={<ProjectWorkspacePage />} />
           <Route path="/jobs" element={<JobsPage />} />
           <Route path="/engine" element={<EnginePage />} />
           <Route path="*" element={<NotFoundPage />} />

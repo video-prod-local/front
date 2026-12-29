@@ -1,6 +1,7 @@
 import { deleteData, getData, postData } from './apiClient.ts';
 import type { ApiListResponse } from '../types/api.ts';
 import type { GenerationCreatePayload, GenerationListParams, GenerationView } from '../types/generation.ts';
+import type { SaveTakePayload, SaveTakeResult } from './projectApi.ts';
 
 export const generationApi = {
   create(payload: GenerationCreatePayload, idempotencyKey?: string): Promise<GenerationView> {
@@ -18,5 +19,8 @@ export const generationApi = {
   },
   remove(generationId: string): Promise<{ generationId: string; deleted: true }> {
     return deleteData<{ generationId: string; deleted: true }>(`/generations/${encodeURIComponent(generationId)}`);
+  },
+  saveToProject(generationId: string, payload: SaveTakePayload): Promise<SaveTakeResult> {
+    return postData<SaveTakeResult>(`/generations/${encodeURIComponent(generationId)}/save-to-project`, payload);
   },
 };

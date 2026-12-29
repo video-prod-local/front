@@ -7,6 +7,7 @@ import {
   Ban,
   Copy,
   Download,
+  FolderPlus,
   Image as ImageIcon,
   Repeat,
   Shuffle,
@@ -23,6 +24,7 @@ import { Button } from '../../../components/ui/Button.tsx';
 import { cn } from '../../../utils/cn.ts';
 import { formatEta, formatRelative, formatSeed, truncate } from '../../../utils/format.ts';
 import { ProgressPanel } from './ProgressPanel.tsx';
+import { SaveToProjectDialog } from './SaveToProjectDialog.tsx';
 
 const STATUS: Record<GenerationStatus, { label: string; tone: BadgeTone }> = {
   queued: { label: 'Na fila', tone: 'neutral' },
@@ -52,6 +54,7 @@ export function TakeCard({
 }) {
   const queryClient = useQueryClient();
   const [expandedPrompt, setExpandedPrompt] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['generations'] });
@@ -273,6 +276,9 @@ export function TakeCard({
                 <ImageIcon className="size-3.5" aria-hidden="true" /> Usar como referência
               </Button>
             ) : null}
+            <Button size="sm" variant="ghost" onClick={() => setSaveOpen(true)} title="Salvar este take em um projeto (keyframe, clipe ou referência)">
+              <FolderPlus className="size-3.5" aria-hidden="true" /> Salvar no projeto…
+            </Button>
           </>
         ) : null}
 
@@ -289,6 +295,8 @@ export function TakeCard({
           </Button>
         ) : null}
       </footer>
+
+      {gen.status === 'done' ? <SaveToProjectDialog open={saveOpen} onClose={() => setSaveOpen(false)} generation={gen} /> : null}
     </article>
   );
 }

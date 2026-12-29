@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Clapperboard, Cpu, Film, Image as ImageIcon, ListChecks, Sparkles } from 'lucide-react';
 import { generationApi } from '../../../services/generationApi.ts';
+import { projectApi } from '../../../services/projectApi.ts';
 import { useEngineStatus } from '../../../hooks/useEngineStatus.ts';
+import { PROJECT_STATUS_LABEL } from '../../../utils/project.ts';
 import { useGenerationDraft } from '../../../stores/generationDraftStore.ts';
 import { Card } from '../../../components/ui/Card.tsx';
 import { Badge } from '../../../components/ui/Badge.tsx';
@@ -23,6 +25,12 @@ export default function DashboardPage() {
       return items.some((item) => item.status === 'queued' || item.status === 'running') ? 2000 : false;
     },
   });
+  const projectsQuery = useQuery({
+    queryKey: ['projects', 'dashboard'],
+    queryFn: () => projectApi.list({ limit: 3 }),
+    refetchInterval: (queryState) => (queryState.state.data?.items ?? []).some((item) => item.activeJob) ? 2500 : false,
+  });
+  const recentProjects = projectsQuery.data?.items ?? [];
 
   const startNew = (kind: GenerationKind) => {
     draft.setKind(kind);
@@ -38,7 +46,7 @@ export default function DashboardPage() {
       <div>
         <h2 className="font-display text-2xl font-semibold text-ink">Seu estúdio está pronto.</h2>
         <p className="mt-1 text-sm text-muted">
-          Gere imagens e vídeos na sua GPU com um formulário simples. Para garantia de contexto por aprovação, use um projeto (Fase 2).
+          Gere imagens e vídeos na sua GPU com um formulário simples — ou use um projeto para garantir que o vídeo saia exatamente como você aprovou.
         </p>
       </div>
 
@@ -115,6 +123,48 @@ export default function DashboardPage() {
           </Link>
         </Card>
       </div>
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-base font-semibold text-ink">Projetos recentes</h3>
+          <Link to="/projects" className="text-xs font-medium text-primary hover:underline">
+            Ver todos os projetos
+          </Link>
+        </div>
+        {recentProjects.length === 0 ? (
+          <Card className="p-5 text-sm text-muted">
+            Nenhum projeto ainda. Um projeto tem Cofre de Contexto, roteiro, keyframes e corte final aprovados por hash.{' '}
+            <Link to="/projects" className="font-medium text-primary hover:underline">
+              Criar primeiro projeto
+            </Link>
+            .
+          </Card>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {recentProjects.map((project) => {
+              const status = PROJECT_STATUS_LABEL[project.status];
+              return (
+                <Link key={project.projectId} to={`/projects/${project.projectId}`} className="group">
+                  <Card className="h-full space-y-2 p-3.5 transition-colors group-hover:border-primary/60">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="truncate text-sm font-semibold text-ink">{project.name}</span>
+                      <Badge tone={status.tone}>{status.label}</Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 text-[11px] text-faint">
+                      <span>{project.format.aspectRatio}</span>
+                      <span>· {project.scenes.length} cena(s)</span>
+                      <span>· {project.stats.progressPercent}%</span>
+                    </div>
+                    <p className="text-[11px] text-muted">
+                      {project.activeJob ? `Executando: ${project.activeJob.currentStep ?? '…'} (${project.activeJob.progress}%)` : `Atualizado ${formatRelative(project.updatedAt)}`}
+                    </p>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

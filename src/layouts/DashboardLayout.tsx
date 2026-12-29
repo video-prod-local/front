@@ -25,7 +25,7 @@ const NAV_SECTIONS: Array<{ label: string; items: NavItem[] }> = [
     label: 'Estúdio',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, to: '/dashboard' },
-      { label: 'Projetos', icon: FolderKanban, to: '/projects', soon: true },
+      { label: 'Projetos', icon: FolderKanban, to: '/projects' },
     ],
   },
   {
