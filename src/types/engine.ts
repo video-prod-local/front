@@ -11,6 +11,11 @@ export interface EngineStatus {
     timeoutSec: number;
     modelsDir: string;
     installedModels: string[];
+    vramBudgetGb: number;
+    contextTokens: number;
+    contextDir: string;
+    forceTier: string | null;
+    memoryNote: string;
   };
   hub: {
     baseUrl: string;

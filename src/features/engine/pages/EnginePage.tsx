@@ -112,6 +112,15 @@ export default function EnginePage() {
             <Row label="Script" value={status.runtime.script} />
             <Row label="Bibliotecas (RUNTIME_LIBS_DIR)" value={status.runtime.libsDir} />
             <Row label="Dispositivo" value={status.runtime.device === 'auto' ? 'auto (DirectML → CPU)' : status.runtime.device} />
+            <Row
+              label="Orçamento de VRAM (RUNTIME_GPU_VRAM_GB)"
+              value={status.runtime.vramBudgetGb > 0 ? `${status.runtime.vramBudgetGb} GB` : 'desconhecido (tenta GPU inteira)'}
+            />
+            <Row
+              label="Contexto (tokens)"
+              value={`${status.runtime.contextTokens} por take · arquivo em ${status.runtime.contextDir}`}
+            />
+            <Row label="Plano de memória" value={status.runtime.forceTier ? `forçado: ${status.runtime.forceTier}` : 'automático (GPU → GPU parcial → RAM)'} />
             <Row label="Timeout" value={`${status.runtime.timeoutSec} s`} />
             <Row label="Pasta de modelos" value={status.runtime.modelsDir} />
             <Row label="Modelos instalados" value={status.runtime.installedModels.length > 0 ? status.runtime.installedModels.join(', ') : 'nenhum'} />
@@ -120,6 +129,7 @@ export default function EnginePage() {
             Processo Python filho controlado pela API (<code className="font-mono">runtime/estudio_runtime.py</code>), com torch/diffusers e DirectML na GPU AMD (ou CPU).
             {' '}Nada de ComfyUI: o runtime e os modelos são gerenciados pelo próprio Estúdio.
           </p>
+          <p className="mt-1 text-[11px] text-muted">{status.runtime.memoryNote}</p>
         </Card>
 
         <Card className="p-4">
@@ -219,7 +229,8 @@ export default function EnginePage() {
             'No Hub de modelos acima, clique em Instalar no modelo desejado (ex.: DreamShaper 8, ~2,1 GB). O download vai direto do repositório público para API/models/<modelo>/, com retomada e verificação.',
             'O runtime local usa um Python com torch; no Windows com GPU AMD, torch-directml (RUNTIME_PYTHON no API/.env). As bibliotecas diffusers/transformers ficam isoladas em API/runtime/pylibs — o script scripts/setup_runtime.ps1 prepara tudo.',
             'Ajuste ENGINE_MODE=local no API/.env e reinicie a API. No Gerador, o modelo instalado aparece disponível e o progresso real (passos do sampler) vem do nosso runtime.',
-            'Sem GPU compatível? O runtime cai para CPU automaticamente (mais lento). Modelos com minVramGb acima da sua VRAM ficam desabilitados com motivo.',
+            'Memória estilo LM Studio: em Automático o runtime tenta GPU inteira → GPU parcial (VAE na CPU) → GPU em blocos → RAM/CPU, reduzindo os bits (16 → 8 → 4 → 2 → 1) até caber. No Avançado do Gerador dá para fixar 8, 4, 2 ou 1 bit; o contexto de cada take fica em arquivo (storage/context), não em memória.',
+            'Sem GPU compatível? O runtime cai para CPU/RAM automaticamente (mais lento). Só aparece “não foi possível carregar” quando nenhum plano de memória couber.',
           ].map((step, index) => (
             <li key={step} className="flex gap-3">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 font-mono text-[11px] font-bold text-accent">{index + 1}</span>

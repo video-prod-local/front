@@ -22,6 +22,7 @@ export function PromptStep({
   supportsSeed,
   supportsSteps,
   stepsSpec,
+  quantizationSpec,
   onChangePrompt,
   onChangeNegative,
 }: {
@@ -32,17 +33,22 @@ export function PromptStep({
   supportsNegative: boolean;
   advancedOpen: boolean;
   onToggleAdvanced: () => void;
-  advanced: { seed: string; steps: string };
-  onChangeAdvanced: (patch: Partial<{ seed: string; steps: string }>) => void;
+  advanced: { seed: string; steps: string; quantization: string };
+  onChangeAdvanced: (patch: Partial<{ seed: string; steps: string; quantization: string }>) => void;
   supportsSeed: boolean;
   supportsSteps: boolean;
   stepsSpec?: ParamSpec | undefined;
+  quantizationSpec?: ParamSpec | undefined;
   onChangePrompt: (value: string) => void;
   onChangeNegative: (value: string) => void;
 }) {
   const overLimit = prompt.length > maxChars;
+  const supportsQuantization = Boolean(quantizationSpec);
   const advancedCount =
-    (negativePrompt.trim() && supportsNegative ? 1 : 0) + (advanced.seed.trim() ? 1 : 0) + (advanced.steps.trim() ? 1 : 0);
+    (negativePrompt.trim() && supportsNegative ? 1 : 0) +
+    (advanced.seed.trim() ? 1 : 0) +
+    (advanced.steps.trim() ? 1 : 0) +
+    (advanced.quantization.trim() ? 1 : 0);
 
   const fillExample = () => {
     const next = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)] ?? EXAMPLES[0] ?? '';
@@ -158,11 +164,43 @@ export function PromptStep({
               ) : null}
             </div>
 
+            {supportsQuantization && quantizationSpec ? (
+              <div>
+                <label htmlFor="quantization-select" className="mb-1 block text-xs font-medium text-muted">
+                  {quantizationSpec.label}
+                </label>
+                <select
+                  id="quantization-select"
+                  value={advanced.quantization}
+                  onChange={(event) => onChangeAdvanced({ quantization: event.target.value })}
+                  className="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-3 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                >
+                  <option value="">
+                    Padrão do modelo (
+                    {String(quantizationSpec.default ?? quantizationSpec.options?.[0] ?? 'auto') === 'auto'
+                      ? 'Automático'
+                      : `${String(quantizationSpec.default ?? quantizationSpec.options?.[0] ?? 'auto')} bits`}
+                    )
+                  </option>
+                  {(quantizationSpec.options ?? []).map((option) => (
+                    <option key={String(option)} value={String(option)}>
+                      {quantizationSpec.labels?.[String(option)] ??
+                        (String(option) === 'auto' ? 'Automático (melhor que couber)' : `${String(option)} bits`)}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-faint">
+                  {quantizationSpec.description ??
+                    'Memória estilo LM Studio: o runtime tenta GPU → GPU parcial → RAM e reduz os bits (16/8/4/2/1) para caber.'}
+                </p>
+              </div>
+            ) : null}
+
             {advancedCount > 0 ? (
               <button
                 type="button"
                 onClick={() => {
-                  onChangeAdvanced({ seed: '', steps: '' });
+                  onChangeAdvanced({ seed: '', steps: '', quantization: '' });
                   onChangeNegative('');
                 }}
                 className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted hover:text-ink"

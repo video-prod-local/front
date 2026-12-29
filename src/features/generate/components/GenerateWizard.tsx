@@ -240,8 +240,17 @@ export function GenerateWizard({
     if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
     if (paramSpecs.has('steps') && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
     if (paramSpecs.has('seed') && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
+    if (paramSpecs.has('quantization') && draft.advanced.quantization.trim() !== '') params['quantization'] = draft.advanced.quantization;
     return params;
-  }, [format.aspectRatio, format.resolution, format.durationSec, draft.advanced.steps, draft.advanced.seed, paramSpecs]);
+  }, [
+    format.aspectRatio,
+    format.resolution,
+    format.durationSec,
+    draft.advanced.steps,
+    draft.advanced.seed,
+    draft.advanced.quantization,
+    paramSpecs,
+  ]);
 
   const effectiveRolesKey = effectiveRoles.join(',');
   const planParamsKey = JSON.stringify(planParams);
@@ -291,6 +300,7 @@ export function GenerateWizard({
   const supportsSeed = paramSpecs.has('seed');
   const supportsSteps = paramSpecs.has('steps');
   const stepsSpec = paramSpecs.get('steps');
+  const quantizationSpec = paramSpecs.get('quantization');
   const etaSec = plan?.etaSec ?? null;
 
   const disabledReason = useMemo(() => {
@@ -362,6 +372,7 @@ export function GenerateWizard({
     if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
     if (supportsSteps && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
     if (supportsSeed && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
+    if (quantizationSpec && draft.advanced.quantization.trim() !== '') params['quantization'] = draft.advanced.quantization;
     const media = effectiveRoles.map((role) => ({ role, assetId: draft.media[role] as string }));
     const payload: GenerationCreatePayload = {
       kind,
@@ -438,6 +449,7 @@ export function GenerateWizard({
             supportsSeed={supportsSeed}
             supportsSteps={supportsSteps}
             stepsSpec={stepsSpec}
+            quantizationSpec={quantizationSpec}
             onChangePrompt={draft.setPrompt}
             onChangeNegative={draft.setNegativePrompt}
           />

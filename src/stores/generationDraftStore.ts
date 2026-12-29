@@ -14,7 +14,7 @@ export interface DraftState {
   modelIdByKind: Record<GenerationKind, string | null>;
   prompt: string;
   negativePrompt: string;
-  advanced: { seed: string; steps: string };
+  advanced: { seed: string; steps: string; quantization: string };
   /** role do slot → assetId (nunca guardamos blobs no localStorage). */
   media: Record<string, string | null>;
   setKind: (kind: GenerationKind) => void;
@@ -22,7 +22,7 @@ export interface DraftState {
   setModelId: (kind: GenerationKind, modelId: string | null) => void;
   setPrompt: (value: string) => void;
   setNegativePrompt: (value: string) => void;
-  setAdvanced: (patch: Partial<{ seed: string; steps: string }>) => void;
+  setAdvanced: (patch: Partial<{ seed: string; steps: string; quantization: string }>) => void;
   setMediaRole: (role: string, assetId: string | null) => void;
   clearMedia: () => void;
   resetAll: () => void;
@@ -42,7 +42,7 @@ const INITIAL = {
   modelIdByKind: { video: null, image: null } as Record<GenerationKind, string | null>,
   prompt: '',
   negativePrompt: '',
-  advanced: { seed: '', steps: '' },
+  advanced: { seed: '', steps: '', quantization: '' },
   media: {} as Record<string, string | null>,
 };
 
@@ -72,7 +72,7 @@ export const useGenerationDraft = create<DraftState>()(
     }),
     {
       name: 'estudio-generate-draft',
-      version: 1,
+      version: 2,
       partialize: (state) => ({
         kind: state.kind,
         formatByKind: state.formatByKind,
