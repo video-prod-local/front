@@ -11,6 +11,7 @@ import {
   Gauge,
   HardDriveDownload,
   Image as ImageIcon,
+  MessageSquareText,
   Play,
   RefreshCw,
   Star,
@@ -43,6 +44,7 @@ const KIND_INFO: Record<HubModelView['kind'], { label: string; tone: BadgeTone }
   image: { label: 'Imagem', tone: 'primary' },
   audio: { label: 'Áudio', tone: 'accent' },
   video: { label: 'Vídeo', tone: 'info' },
+  text: { label: 'Texto (LLM)', tone: 'neutral' },
 };
 
 const SPEED_INFO: Record<'fast' | 'medium' | 'slow', { label: string; tone: BadgeTone }> = {
@@ -55,15 +57,19 @@ const PIPELINE_LABEL: Record<string, string> = {
   sd15: 'SD 1.5 (diffusers)',
   'sd15-lcm': 'SD 1.5 LCM (4–8 passos)',
   'sd-turbo': 'SD-Turbo (1–4 passos)',
+  animatediff: 'AnimateDiff Lightning (vídeo curto 2 s · 8 fps)',
   piper: 'Piper TTS (ONNX, CPU)',
+  kokoro: 'Kokoro-82M (ONNX, CPU, 24 kHz)',
+  llm: 'LLM local (transformers, CPU) — roteiro/QA de projetos',
 };
 
-type ExplorerFilter = 'all' | 'recommended' | 'image' | 'audio' | 'installed';
+type ExplorerFilter = 'all' | 'recommended' | 'image' | 'video' | 'audio' | 'installed';
 
 const FILTERS: Array<{ value: ExplorerFilter; label: string }> = [
   { value: 'all', label: 'Todos' },
   { value: 'recommended', label: 'Recomendados' },
   { value: 'image', label: 'Imagem' },
+  { value: 'video', label: 'Vídeo' },
   { value: 'audio', label: 'Áudio' },
   { value: 'installed', label: 'Instalados' },
 ];
@@ -193,7 +199,7 @@ export function ModelHub() {
 
   const visibleModels = models.filter((model) => {
     if (filter === 'recommended') return model.recommended;
-    if (filter === 'image' || filter === 'audio') return model.kind === filter;
+    if (filter === 'image' || filter === 'video' || filter === 'audio') return model.kind === filter;
     if (filter === 'installed') return model.installed;
     return true;
   });
@@ -268,9 +274,13 @@ export function ModelHub() {
                 ? Math.round(((Date.now() - Date.parse(activeJob.startedAt ?? activeJob.createdAt)) / 1000) * ((100 - activeJob.progress) / Math.max(1, activeJob.progress)))
                 : null;
             const kindInfo = KIND_INFO[model.kind];
-            const KindIcon = model.kind === 'audio' ? AudioLines : model.kind === 'video' ? Play : ImageIcon;
+            const KindIcon =
+              model.kind === 'audio' ? AudioLines : model.kind === 'video' ? Play : model.kind === 'text' ? MessageSquareText : ImageIcon;
             const loaded = model.loaded;
-            const canLoad = model.installed && model.pipelineSupported && model.kind === 'image';
+            const canLoad =
+              model.installed &&
+              model.pipelineSupported &&
+              (model.kind === 'image' || (model.kind === 'video' && model.pipeline === 'animatediff'));
             const loadingThis = loadMutation.isPending && loadMutation.variables?.modelId === model.modelId;
 
             return (
@@ -422,6 +432,12 @@ export function ModelHub() {
                 {model.installed && model.kind === 'audio' && !loaded ? (
                   <p className="mt-2 text-[11px] text-faint">
                     Áudio roda em CPU sob demanda a cada narração (carrega só a voz escolhida, ~1,5 s) — não precisa deixar carregado no Motor.
+                  </p>
+                ) : null}
+                {model.installed && model.kind === 'text' && !loaded ? (
+                  <p className="mt-2 text-[11px] text-faint">
+                    LLM usado nos Projetos (roteiro e QA) quando LLM_MODE=local / QA_MODE=local — roda em CPU sob demanda e lê o contexto do projeto em arquivo; não
+                    aparece no Gerador nem precisa ficar carregado no Motor.
                   </p>
                 ) : null}
 

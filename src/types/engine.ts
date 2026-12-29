@@ -38,8 +38,8 @@ export interface EngineStatus {
     issues: Array<{ file: string; message: string }>;
   };
   ffmpeg: { available: boolean; version: string | null; drawtext: boolean; path: string };
-  llm: { mode: string; model: string };
-  qa: { mode: string };
+  llm: { mode: string; model: string; script?: string };
+  qa: { mode: string; model?: string };
   storage: { dir: string; dataFile: string };
   queue: { active: number; maxConcurrent: number; workerEnabled: boolean; pollMs: number };
   limits: { uploadMaxImageMb: number; queueMaxActivePerUser: number };

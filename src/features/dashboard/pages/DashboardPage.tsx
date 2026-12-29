@@ -59,7 +59,7 @@ export default function DashboardPage() {
             </div>
             <div className="min-w-0 flex-1">
               <h3 className="font-display text-base font-semibold text-ink">Novo vídeo</h3>
-              <p className="mt-1 text-xs text-muted">Clipe curto de 2 a 10 s a partir de texto e, se quiser, de uma imagem inicial.</p>
+              <p className="mt-1 text-xs text-muted">Clipe curto a partir de texto e, se quiser, de uma imagem inicial — vídeo real de 2 s com AnimateDiff ou simulado de 2 a 10 s.</p>
               <Button className="mt-3" onClick={() => startNew('video')}>
                 <Sparkles className="size-4" aria-hidden="true" /> Gerar vídeo
               </Button>
