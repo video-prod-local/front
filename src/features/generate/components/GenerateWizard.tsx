@@ -1,0 +1,468 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Clapperboard, Image as ImageIcon } from 'lucide-react';
+import { toast } from 'sonner';
+import type { CatalogModel, GenerationKind } from '../../../types/catalog.ts';
+import type { AssetView } from '../../../types/asset.ts';
+import type { GenerationCreatePayload } from '../../../types/generation.ts';
+import { catalogApi } from '../../../services/catalogApi.ts';
+import { toApiError } from '../../../services/apiClient.ts';
+import { useEngineStatus } from '../../../hooks/useEngineStatus.ts';
+import { useGenerationDraft } from '../../../stores/generationDraftStore.ts';
+import type { DraftFormat } from '../../../stores/generationDraftStore.ts';
+import { allowedRoles, pickMode } from '../../../utils/mode.ts';
+import { cn } from '../../../utils/cn.ts';
+import { Card } from '../../../components/ui/Card.tsx';
+import { Badge } from '../../../components/ui/Badge.tsx';
+import { Modal } from '../../../components/ui/Modal.tsx';
+import { FormatStep } from './FormatStep.tsx';
+import { ModelStep } from './ModelStep.tsx';
+import { ReferenceStep } from './ReferenceStep.tsx';
+import { PromptStep } from './PromptStep.tsx';
+import { GenerateSummary } from './GenerateSummary.tsx';
+
+const LICENSE_LABELS: Record<CatalogModel['licenseTier'], string> = {
+  open_permissive: 'Aberta (uso comercial)',
+  open_restricted: 'Restrita (verificar termos)',
+  non_commercial: 'Não comercial',
+};
+
+function StepSection({
+  step,
+  title,
+  hint,
+  children,
+}: {
+  step: number;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="border-b border-line px-5 py-4" aria-label={`Passo ${step}: ${title}`}>
+      <div className="mb-3 flex items-start gap-2.5">
+        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-soft font-mono text-[11px] font-bold text-primary">
+          {step}
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold text-ink">{title}</h2>
+          {hint ? <p className="mt-0.5 text-xs text-muted">{hint}</p> : null}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function TypeCards({ kind, onChange }: { kind: GenerationKind; onChange: (kind: GenerationKind) => void }) {
+  const options: Array<{ value: GenerationKind; title: string; description: string; icon: typeof Clapperboard }> = [
+    { value: 'video', title: 'Vídeo', description: 'Um clipe curto a partir de texto e/ou imagens.', icon: Clapperboard },
+    { value: 'image', title: 'Imagem', description: 'Uma imagem a partir de texto e/ou referências.', icon: ImageIcon },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Tipo de geração" className="grid gap-2.5 sm:grid-cols-2">
+      {options.map((option) => {
+        const selected = option.value === kind;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors',
+              selected
+                ? 'border-primary bg-primary-soft text-ink'
+                : 'border-line bg-surface-2/60 text-muted hover:border-line-strong hover:text-ink',
+            )}
+          >
+            <span
+              className={cn(
+                'flex size-9 shrink-0 items-center justify-center rounded-lg',
+                selected ? 'bg-primary/20 text-primary' : 'bg-surface-3 text-muted',
+              )}
+            >
+              <option.icon className="size-[18px]" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">{option.title}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-muted">{option.description}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ModelDetailsModal({ model, onClose }: { model: CatalogModel | null; onClose: () => void }) {
+  return (
+    <Modal open={Boolean(model)} onClose={onClose} title={model ? model.name : 'Modelo'} description={model?.description} size="md">
+      {model ? (
+        <div className="space-y-4 text-sm">
+          <div className="flex flex-wrap gap-1.5">
+            <Badge tone={model.kind === 'video' ? 'info' : 'primary'}>{model.kind === 'video' ? 'Vídeo' : 'Imagem'}</Badge>
+            {model.isMock ? <Badge tone="warning">Simulado</Badge> : null}
+            <Badge tone="neutral">{LICENSE_LABELS[model.licenseTier]}</Badge>
+            <Badge tone="neutral">{model.minVramGb > 0 ? `VRAM mín. ${model.minVramGb} GB` : 'Não precisa de GPU'}</Badge>
+          </div>
+
+          <div>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-faint">Modos</h3>
+            <ul className="space-y-1 text-xs text-muted">
+              {model.modes.map((mode) => (
+                <li key={mode.id}>
+                  <span className="font-mono text-ink">{mode.id}</span> — {mode.label}
+                  {mode.media.length > 0 ? ` (${mode.media.map((slot) => `${slot.label}${slot.required ? '*' : ''}`).join(', ')})` : ' (só texto)'}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-lg bg-surface-2 px-3 py-2">
+              <div className="text-faint">Prompt</div>
+              <div className="mt-0.5 text-ink">até {model.prompt.maxChars} caracteres</div>
+            </div>
+            <div className="rounded-lg bg-surface-2 px-3 py-2">
+              <div className="text-faint">Prompt negativo</div>
+              <div className="mt-0.5 text-ink">{model.prompt.supportsNegative ? 'Suportado' : 'Não suportado'}</div>
+            </div>
+            <div className="rounded-lg bg-surface-2 px-3 py-2">
+              <div className="text-faint">Tempo estimado</div>
+              <div className="mt-0.5 text-ink">{model.etaHint !== null ? `~${model.etaHint} s por take` : '—'}</div>
+            </div>
+            <div className="rounded-lg bg-surface-2 px-3 py-2">
+              <div className="text-faint">Disponibilidade</div>
+              <div className={cn('mt-0.5', model.available ? 'text-success' : 'text-danger')}>
+                {model.available ? 'Disponível neste motor' : (model.unavailableReason ?? 'Indisponível')}
+              </div>
+            </div>
+          </div>
+
+          {model.params.length > 0 ? (
+            <div>
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-faint">Parâmetros</h3>
+              <ul className="space-y-1 text-xs text-muted">
+                {model.params.map((param) => (
+                  <li key={param.name}>
+                    <span className="text-ink">{param.label}</span>{' '}
+                    <span className="font-mono text-faint">({param.name})</span> · {param.group === 'advanced' ? 'avançado' : 'básico'}
+                    {param.options ? ` · opções: ${param.options.join(', ')}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <p className="text-[11px] text-faint">
+            O modelo é descrito por dados em <code className="font-mono">catalog/models/{model.id}.yaml</code> — adicionar um modelo novo não muda o código do app.
+          </p>
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
+
+export function GenerateWizard({
+  onSubmit,
+  submitting,
+}: {
+  onSubmit: (payload: GenerationCreatePayload) => void;
+  submitting: boolean;
+}) {
+  const draft = useGenerationDraft();
+  const kind = draft.kind;
+  const format = draft.formatByKind[kind];
+  const [notice, setNotice] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [detailModel, setDetailModel] = useState<CatalogModel | null>(null);
+
+  const modelsQuery = useQuery({
+    queryKey: ['catalog', 'models', kind],
+    queryFn: () => catalogApi.listModels(kind),
+    staleTime: 10_000,
+  });
+  const engineQuery = useEngineStatus();
+  const maxMb = engineQuery.data?.limits.uploadMaxImageMb ?? 10;
+  const models = modelsQuery.data ?? [];
+
+  const selectedModel = useMemo(() => {
+    if (models.length === 0) return null;
+    const storedId = draft.modelIdByKind[kind];
+    const stored = models.find((model) => model.id === storedId);
+    if (stored && stored.available) return stored;
+    return models.find((model) => model.available) ?? stored ?? models[0] ?? null;
+  }, [models, draft.modelIdByKind, kind]);
+
+  const setModelId = draft.setModelId;
+  useEffect(() => {
+    if (selectedModel && draft.modelIdByKind[kind] !== selectedModel.id) {
+      setModelId(kind, selectedModel.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedModel?.id, kind]);
+
+  const modelRoles = useMemo(() => (selectedModel ? allowedRoles(selectedModel) : new Set<string>()), [selectedModel]);
+  const providedRoles = useMemo(
+    () =>
+      Object.entries(draft.media)
+        .filter(([role, assetId]) => Boolean(assetId) && modelRoles.has(role))
+        .map(([role]) => role),
+    [draft.media, modelRoles],
+  );
+  const localModeInfo = useMemo(() => (selectedModel ? pickMode(selectedModel, providedRoles) : null), [selectedModel, providedRoles]);
+  const mode = localModeInfo?.mode ?? null;
+  const slots = useMemo(() => mode?.media ?? [], [mode]);
+  const missingMedia = localModeInfo?.missingMedia ?? [];
+  const effectiveRoles = useMemo(
+    () => providedRoles.filter((role) => slots.some((slot) => slot.role === role)),
+    [providedRoles, slots],
+  );
+
+  const optionalSlot = useMemo(() => {
+    if (!selectedModel || !mode || mode.media.length > 0) return null;
+    const single = selectedModel.modes.find((candidate) => candidate.media.length === 1);
+    if (single?.media[0]) return single.media[0];
+    const any = selectedModel.modes.find((candidate) => candidate.media.length > 0);
+    return any?.media[0] ?? null;
+  }, [selectedModel, mode]);
+
+  const paramSpecs = useMemo(
+    () => new Map((selectedModel?.params ?? []).map((param) => [param.name, param] as const)),
+    [selectedModel],
+  );
+
+  const planParams = useMemo(() => {
+    const params: Record<string, unknown> = { aspectRatio: format.aspectRatio, resolution: format.resolution };
+    if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
+    if (paramSpecs.has('steps') && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
+    if (paramSpecs.has('seed') && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
+    return params;
+  }, [format.aspectRatio, format.resolution, format.durationSec, draft.advanced.steps, draft.advanced.seed, paramSpecs]);
+
+  const effectiveRolesKey = effectiveRoles.join(',');
+  const planParamsKey = JSON.stringify(planParams);
+  const planQuery = useQuery({
+    queryKey: ['catalog', 'plan', kind, selectedModel?.id ?? '', planParamsKey, effectiveRolesKey],
+    queryFn: () =>
+      catalogApi.plan({
+        kind,
+        modelId: (selectedModel as CatalogModel).id,
+        params: planParams,
+        media: effectiveRoles.map((role) => ({ role })),
+      }),
+    enabled: Boolean(selectedModel?.available),
+    staleTime: 15_000,
+    retry: 0,
+  });
+  const plan = planQuery.data;
+
+  const setFormat = draft.setFormat;
+  useEffect(() => {
+    if (!plan) return;
+    const normalized = plan.params;
+    const patch: Partial<DraftFormat> = {};
+    if (plan.kind !== kind) return;
+    if (typeof normalized['aspectRatio'] === 'string' && normalized['aspectRatio'] !== format.aspectRatio) {
+      patch.aspectRatio = normalized['aspectRatio'];
+    }
+    if (typeof normalized['resolution'] === 'string' && normalized['resolution'] !== format.resolution) {
+      patch.resolution = normalized['resolution'];
+    }
+    if (typeof normalized['durationSec'] === 'number' && normalized['durationSec'] !== format.durationSec) {
+      patch.durationSec = normalized['durationSec'];
+    }
+    if (Object.keys(patch).length > 0) {
+      setFormat(kind, patch);
+      const detail = Object.entries(patch)
+        .map(([key, value]) => `${key === 'durationSec' ? 'duração' : key === 'aspectRatio' ? 'proporção' : 'qualidade'}: ${String(value)}`)
+        .join(', ');
+      setNotice(plan.warnings.length > 0 ? plan.warnings.join(' ') : `Formato ajustado para este modelo (${detail}).`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, kind, format.aspectRatio, format.resolution, format.durationSec]);
+
+  const promptRequired = plan?.promptRequired ?? (mode ? mode.id.startsWith('t2') || mode.id === 'i2i' : true);
+  const maxChars = plan?.promptMaxChars ?? selectedModel?.prompt.maxChars ?? 2000;
+  const supportsNegative = plan?.supportsNegative ?? selectedModel?.prompt.supportsNegative ?? false;
+  const supportsSeed = paramSpecs.has('seed');
+  const supportsSteps = paramSpecs.has('steps');
+  const stepsSpec = paramSpecs.get('steps');
+  const etaSec = plan?.etaSec ?? null;
+
+  const disabledReason = useMemo(() => {
+    if (modelsQuery.isLoading) return 'Carregando modelos…';
+    if (modelsQuery.isError) return toApiError(modelsQuery.error).message;
+    if (!selectedModel) return 'Nenhum modelo disponível para este tipo.';
+    if (!selectedModel.available) return selectedModel.unavailableMessage ?? 'Modelo indisponível no motor atual.';
+    if (!mode) return 'Nenhum modo compatível com as mídias atuais.';
+    if (missingMedia.length > 0) {
+      const labels = mode.media.filter((slot) => missingMedia.includes(slot.role)).map((slot) => slot.label);
+      return `Adicione: ${labels.join(', ') || missingMedia.join(', ')}.`;
+    }
+    if (promptRequired && draft.prompt.trim() === '') return 'Descreva a cena no prompt.';
+    if (draft.prompt.length > maxChars) return `O prompt passou do limite de ${maxChars} caracteres.`;
+    if (supportsNegative && draft.negativePrompt.length > maxChars) return `O prompt negativo passou do limite de ${maxChars} caracteres.`;
+    if (planQuery.isError) return toApiError(planQuery.error).message;
+    if (planQuery.isLoading && !plan) return 'Calculando parâmetros…';
+    if (plan && !plan.ready) return 'Faltam mídias obrigatórias para este modo.';
+    if (supportsSeed && draft.advanced.seed.trim() !== '' && !/^\d+$/.test(draft.advanced.seed.trim())) {
+      return 'A seed deve ser um número inteiro (ou vazia para aleatória).';
+    }
+    return null;
+  }, [
+    modelsQuery.isLoading,
+    modelsQuery.isError,
+    modelsQuery.error,
+    selectedModel,
+    mode,
+    missingMedia,
+    promptRequired,
+    draft.prompt,
+    draft.negativePrompt,
+    draft.advanced.seed,
+    maxChars,
+    supportsNegative,
+    supportsSeed,
+    planQuery.isError,
+    planQuery.isLoading,
+    planQuery.error,
+    plan,
+  ]);
+
+  const changeKind = (next: GenerationKind) => {
+    if (next === kind) return;
+    setNotice(null);
+    draft.setKind(next);
+  };
+  const changeFormat = (patch: Partial<DraftFormat>) => {
+    setNotice(null);
+    draft.setFormat(kind, patch);
+  };
+  const selectModel = (model: CatalogModel) => {
+    if (!model.available) return;
+    setNotice(null);
+    draft.setModelId(kind, model.id);
+  };
+  const handlePickMedia = (role: string, assetId: string, asset: AssetView) => {
+    void asset;
+    draft.setMediaRole(role, assetId);
+    toast.success('Referência pronta.');
+  };
+  const handleClearMedia = (role: string) => {
+    draft.setMediaRole(role, null);
+  };
+
+  const handleSubmit = () => {
+    if (disabledReason || !selectedModel || !mode) return;
+    const params: Record<string, unknown> = { aspectRatio: format.aspectRatio, resolution: format.resolution };
+    if (paramSpecs.has('durationSec')) params['durationSec'] = format.durationSec;
+    if (supportsSteps && draft.advanced.steps.trim() !== '') params['steps'] = Number(draft.advanced.steps);
+    if (supportsSeed && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
+    const media = effectiveRoles.map((role) => ({ role, assetId: draft.media[role] as string }));
+    const payload: GenerationCreatePayload = {
+      kind,
+      modelId: selectedModel.id,
+      mode: mode.id,
+      prompt: draft.prompt,
+      ...(supportsNegative && draft.negativePrompt.trim() ? { negativePrompt: draft.negativePrompt } : {}),
+      params,
+      ...(media.length > 0 ? { media } : {}),
+    };
+    onSubmit(payload);
+  };
+
+  const selectedId = selectedModel?.id ?? null;
+
+  return (
+    <div className="space-y-3">
+      <Card className="overflow-hidden">
+        <StepSection step={1} title="O que você quer criar?" hint="Escolha o tipo de geração — dá para trocar depois.">
+          <TypeCards kind={kind} onChange={changeKind} />
+        </StepSection>
+
+        <StepSection
+          step={2}
+          title="Tamanho e tempo"
+          hint={kind === 'video' ? 'Proporção, qualidade e duração do clipe.' : 'Proporção e qualidade da imagem.'}
+        >
+          <FormatStep model={selectedModel} kind={kind} format={format} onChange={changeFormat} />
+        </StepSection>
+
+        <StepSection step={3} title="Escolha o modelo" hint="Só aparecem modelos compatíveis com o motor atual e com a sua GPU.">
+          <ModelStep
+            models={models}
+            loading={modelsQuery.isLoading}
+            error={modelsQuery.isError ? toApiError(modelsQuery.error).message : null}
+            selectedId={selectedId}
+            onSelect={selectModel}
+            onRetry={() => void modelsQuery.refetch()}
+            onDetails={setDetailModel}
+          />
+        </StepSection>
+
+        <StepSection
+          step={4}
+          title="Referências"
+          hint={
+            selectedModel && optionalSlot && slots.length === 0
+              ? 'Opcional: uma imagem inicial muda o modo de geração (ex.: imagem para vídeo).'
+              : 'Opcional — os campos mudam conforme o modelo e o modo.'
+          }
+        >
+          <ReferenceStep
+            slots={slots}
+            optionalSlot={optionalSlot}
+            media={draft.media}
+            modeLabel={plan?.modeLabel ?? mode?.label ?? null}
+            maxMb={maxMb}
+            onPick={handlePickMedia}
+            onClear={handleClearMedia}
+          />
+        </StepSection>
+
+        <StepSection step={5} title="Descreva a cena" hint="Quanto mais específico o prompt, mais perto do que você quer.">
+          <PromptStep
+            prompt={draft.prompt}
+            negativePrompt={draft.negativePrompt}
+            maxChars={maxChars}
+            promptRequired={promptRequired}
+            supportsNegative={supportsNegative}
+            advancedOpen={advancedOpen}
+            onToggleAdvanced={() => setAdvancedOpen((value) => !value)}
+            advanced={draft.advanced}
+            onChangeAdvanced={draft.setAdvanced}
+            supportsSeed={supportsSeed}
+            supportsSteps={supportsSteps}
+            stepsSpec={stepsSpec}
+            onChangePrompt={draft.setPrompt}
+            onChangeNegative={draft.setNegativePrompt}
+          />
+        </StepSection>
+
+        <GenerateSummary
+          model={selectedModel}
+          modeLabel={plan?.modeLabel ?? mode?.label ?? null}
+          kind={kind}
+          format={format}
+          etaSec={etaSec}
+          notice={notice}
+          disabledReason={disabledReason}
+          submitting={submitting}
+          onSubmit={handleSubmit}
+        />
+      </Card>
+
+      <p className="px-1 text-[11px] text-faint">
+        Dica: a seed fica disponível no take — “Repetir” mantém o mesmo resultado e “Variar seed” cria uma alternativa.
+      </p>
+
+      <ModelDetailsModal model={detailModel} onClose={() => setDetailModel(null)} />
+    </div>
+  );
+}
+
+export default GenerateWizard;

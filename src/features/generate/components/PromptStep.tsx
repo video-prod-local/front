@@ -1,0 +1,180 @@
+import { ChevronDown, Dices, RotateCcw } from 'lucide-react';
+import type { ParamSpec } from '../../../types/catalog.ts';
+import { cn } from '../../../utils/cn.ts';
+
+const EXAMPLES = [
+  'Um gato astronauta flutuando sobre a lua, luz suave, câmera lenta',
+  'Xícara de café fumegante numa mesa de madeira ao amanhecer, close elegante',
+  'Cidade futurista chuvosa à noite, reflexos de neon na rua, plano aberto',
+  'Onça-pintada caminhando devagar pela mata, luz dourada da manhã',
+];
+
+export function PromptStep({
+  prompt,
+  negativePrompt,
+  maxChars,
+  promptRequired,
+  supportsNegative,
+  advancedOpen,
+  onToggleAdvanced,
+  advanced,
+  onChangeAdvanced,
+  supportsSeed,
+  supportsSteps,
+  stepsSpec,
+  onChangePrompt,
+  onChangeNegative,
+}: {
+  prompt: string;
+  negativePrompt: string;
+  maxChars: number;
+  promptRequired: boolean;
+  supportsNegative: boolean;
+  advancedOpen: boolean;
+  onToggleAdvanced: () => void;
+  advanced: { seed: string; steps: string };
+  onChangeAdvanced: (patch: Partial<{ seed: string; steps: string }>) => void;
+  supportsSeed: boolean;
+  supportsSteps: boolean;
+  stepsSpec?: ParamSpec | undefined;
+  onChangePrompt: (value: string) => void;
+  onChangeNegative: (value: string) => void;
+}) {
+  const overLimit = prompt.length > maxChars;
+  const advancedCount =
+    (negativePrompt.trim() && supportsNegative ? 1 : 0) + (advanced.seed.trim() ? 1 : 0) + (advanced.steps.trim() ? 1 : 0);
+
+  const fillExample = () => {
+    const next = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)] ?? EXAMPLES[0] ?? '';
+    onChangePrompt(next);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <label htmlFor="prompt-box" className="text-xs font-medium text-muted">
+            Prompt {promptRequired ? <span className="text-[10px] font-semibold uppercase tracking-wide text-warning">obrigatório</span> : <span className="text-[10px] text-faint">opcional neste modo</span>}
+          </label>
+          <button type="button" onClick={fillExample} className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+            <Dices className="size-3.5" aria-hidden="true" /> Usar exemplo
+          </button>
+        </div>
+        <textarea
+          id="prompt-box"
+          value={prompt}
+          onChange={(event) => onChangePrompt(event.target.value)}
+          rows={6}
+          placeholder="Ex.: Um gato astronauta flutuando sobre a lua, luz suave, câmera lenta…"
+          className={cn(
+            'w-full resize-y rounded-xl border bg-surface-2 px-3.5 py-3 text-sm text-ink placeholder:text-faint transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30',
+            overLimit ? 'border-danger' : 'border-line-strong focus:border-primary',
+          )}
+          aria-describedby="prompt-counter"
+          aria-invalid={overLimit}
+        />
+        <div id="prompt-counter" className={cn('mt-1 text-right font-mono text-[11px]', overLimit ? 'text-danger' : 'text-faint')}>
+          {prompt.length}/{maxChars}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-line bg-surface-2/40">
+        <button
+          type="button"
+          onClick={onToggleAdvanced}
+          aria-expanded={advancedOpen}
+          className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-muted transition-colors hover:text-ink"
+        >
+          <span className="flex items-center gap-2">
+            Avançado
+            {advancedCount > 0 ? (
+              <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] font-bold text-primary">{advancedCount} alterado(s)</span>
+            ) : (
+              <span className="text-[10px] font-normal text-faint">(opcional)</span>
+            )}
+          </span>
+          <ChevronDown className={cn('size-4 transition-transform', advancedOpen && 'rotate-180')} aria-hidden="true" />
+        </button>
+
+        {advancedOpen ? (
+          <div className="space-y-3 border-t border-line px-3.5 py-3">
+            <div>
+              <label htmlFor="negative-prompt" className="mb-1 block text-xs font-medium text-muted">
+                Prompt negativo
+              </label>
+              {supportsNegative ? (
+                <textarea
+                  id="negative-prompt"
+                  value={negativePrompt}
+                  onChange={(event) => onChangeNegative(event.target.value)}
+                  rows={2}
+                  placeholder="O que evitar: borrão, texto, distorções…"
+                  className="w-full resize-y rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+              ) : (
+                <p className="rounded-lg border border-dashed border-line px-3 py-2 text-[11px] text-faint">
+                  Este modelo não usa prompt negativo.
+                </p>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {supportsSeed ? (
+                <div>
+                  <label htmlFor="seed-input" className="mb-1 block text-xs font-medium text-muted">
+                    Seed
+                  </label>
+                  <input
+                    id="seed-input"
+                    value={advanced.seed}
+                    onChange={(event) => onChangeAdvanced({ seed: event.target.value.replace(/[^\d]/g, '') })}
+                    inputMode="numeric"
+                    placeholder="Aleatória"
+                    className="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-3 font-mono text-sm text-ink placeholder:font-sans placeholder:text-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <p className="mt-1 text-[11px] text-faint">Vazio = o servidor sorteia e devolve no take.</p>
+                </div>
+              ) : null}
+
+              {supportsSteps ? (
+                <div>
+                  <label htmlFor="steps-input" className="mb-1 block text-xs font-medium text-muted">
+                    {stepsSpec?.label ?? 'Passos'}
+                  </label>
+                  <input
+                    id="steps-input"
+                    value={advanced.steps}
+                    onChange={(event) => onChangeAdvanced({ steps: event.target.value.replace(/[^\d]/g, '') })}
+                    inputMode="numeric"
+                    placeholder={stepsSpec?.default !== undefined ? String(stepsSpec.default) : 'Padrão'}
+                    className="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-3 font-mono text-sm text-ink placeholder:font-sans placeholder:text-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  {stepsSpec?.min !== undefined && stepsSpec?.max !== undefined ? (
+                    <p className="mt-1 text-[11px] text-faint">
+                      Faixa: {stepsSpec.min}–{stepsSpec.max}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
+            {advancedCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeAdvanced({ seed: '', steps: '' });
+                  onChangeNegative('');
+                }}
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted hover:text-ink"
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" /> Limpar ajustes avançados
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export default PromptStep;
