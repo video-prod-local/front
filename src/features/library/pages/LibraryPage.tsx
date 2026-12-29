@@ -221,7 +221,7 @@ export default function LibraryPage() {
                                 upscaleMutation.variables?.factor === factor
                               }
                               onClick={() => upscaleMutation.mutate({ assetId: asset.assetId, factor })}
-                              title={`Ampliar ${factor}× (upscale por ffmpeg/lanczos) — cria uma cópia na Biblioteca`}
+                              title={`Ampliar ${factor}× — imagens usam Real-ESRGAN se configurado (senão ffmpeg/lanczos); vídeos usam ffmpeg/lanczos; cria uma cópia na Biblioteca`}
                             >
                               <Maximize2 className="size-3.5" aria-hidden="true" /> {factor}×
                             </Button>

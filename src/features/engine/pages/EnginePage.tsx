@@ -168,7 +168,20 @@ export default function EnginePage() {
             <Row label="Versão" value={status.ffmpeg.version ?? '—'} />
             <Row label="Caminho" value={status.ffmpeg.path} />
             <Row label="drawtext (texto no vídeo)" value={status.ffmpeg.drawtext ? 'sim' : 'não'} />
+            <Row
+              label="Upscale neural (Real-ESRGAN)"
+              value={
+                status.upscaler?.realesrgan.available
+                  ? `${status.upscaler.realesrgan.model} · disponível (imagens)`
+                  : 'não configurado — usando ffmpeg/lanczos'
+              }
+            />
           </div>
+          {status.upscaler && !status.upscaler.realesrgan.available ? (
+            <p className="mt-2 text-[11px] text-faint">
+              Opcional: aponte <code className="font-mono">REALESRGAN_EXE</code> (e <code className="font-mono">REALESRGAN_MODELS_DIR</code>, se preciso) no API/.env para o upscale neural de imagens; vídeos continuam em ffmpeg/lanczos. {status.upscaler.realesrgan.reason}
+            </p>
+          ) : null}
           {!status.ffmpeg.available ? (
             <p className="mt-2 text-[11px] text-danger">Instale o ffmpeg ou ajuste FFMPEG_PATH no API/.env — sem ele, vídeos mock e montagem de projetos falham com FFMPEG_UNAVAILABLE.</p>
           ) : null}
