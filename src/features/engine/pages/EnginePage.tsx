@@ -121,8 +121,14 @@ export default function EnginePage() {
             <Row label="Bibliotecas (RUNTIME_LIBS_DIR)" value={status.runtime.libsDir} />
             <Row label="Dispositivo" value={status.runtime.device === 'auto' ? 'auto (DirectML → CPU)' : status.runtime.device} />
             <Row
-              label="Orçamento de VRAM (RUNTIME_GPU_VRAM_GB)"
-              value={status.runtime.vramBudgetGb > 0 ? `${status.runtime.vramBudgetGb} GB` : 'desconhecido (tenta GPU inteira)'}
+              label="VRAM da GPU / alvo do plano"
+              value={
+                status.runtime.vramBudgetGb > 0
+                  ? `${status.runtime.vramBudgetGb} GB · alvo ${status.runtime.vramTargetPercent ?? 80}% = ${
+                      Math.round(status.runtime.vramBudgetGb * (status.runtime.vramTargetPercent ?? 80)) / 100
+                    } GB (modelos grandes entram em 8 bits)`
+                  : 'desconhecido (tenta GPU inteira)'
+              }
             />
             <Row
               label="Contexto (tokens)"

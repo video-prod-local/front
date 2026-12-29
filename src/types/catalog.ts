@@ -54,6 +54,8 @@ export interface CatalogModel {
   unavailableMessage: string | null;
   isMock: boolean;
   recommended: boolean;
+  /** Modelo da comunidade sem filtro de conteúdo (badge 18+). */
+  unfiltered?: boolean;
   specialties?: string[];
   recommendation?: string;
   speed?: 'fast' | 'medium' | 'slow';

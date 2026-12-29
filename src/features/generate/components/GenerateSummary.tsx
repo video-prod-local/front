@@ -30,12 +30,14 @@ export function GenerateSummary({
   const resolutionLabel = model?.params
     .find((param) => param.name === 'resolution')
     ?.labels?.[format.resolution] ?? format.resolution;
+  const customDims =
+    kind === 'image' && typeof format.width === 'number' && typeof format.height === 'number' && format.width > 0 && format.height > 0;
   const summaryParts = [
     model?.name ?? '—',
     modeLabel,
-    kind === 'audio' ? (audioSummary || null) : format.aspectRatio,
+    kind === 'audio' ? (audioSummary || null) : customDims ? `${format.width}×${format.height} px` : format.aspectRatio,
     kind === 'video' ? `${format.durationSec} s` : null,
-    kind === 'audio' ? null : resolutionLabel,
+    kind === 'audio' || customDims ? null : resolutionLabel,
     etaSec !== null ? `~${formatEta(etaSec)}` : null,
   ].filter(Boolean);
 

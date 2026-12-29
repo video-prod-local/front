@@ -61,6 +61,7 @@ const PIPELINE_LABEL: Record<string, string> = {
   sd15: 'SD 1.5 (diffusers)',
   'sd15-lcm': 'SD 1.5 LCM (4–8 passos)',
   'sd-turbo': 'SD-Turbo (1–4 passos)',
+  sdxl: 'SDXL (diffusers, até 1024 px) — modelo grande quantizável (8 bits ≈ 16 bits)',
   animatediff: 'AnimateDiff Lightning (vídeo curto 2–10 s · 8 fps)',
   piper: 'Piper TTS (ONNX, CPU)',
   kokoro: 'Kokoro-82M (ONNX, CPU, 24 kHz)',
@@ -69,7 +70,7 @@ const PIPELINE_LABEL: Record<string, string> = {
   stt: 'Whisper (STT, CPU) — transcrição e legendas SRT no Editor',
 };
 
-type ExplorerFilter = 'all' | 'recommended' | 'image' | 'video' | 'audio' | 'vision' | 'speech' | 'installed';
+type ExplorerFilter = 'all' | 'recommended' | 'image' | 'video' | 'audio' | 'vision' | 'speech' | 'unfiltered' | 'installed';
 
 const FILTERS: Array<{ value: ExplorerFilter; label: string }> = [
   { value: 'all', label: 'Todos' },
@@ -79,6 +80,7 @@ const FILTERS: Array<{ value: ExplorerFilter; label: string }> = [
   { value: 'audio', label: 'Áudio' },
   { value: 'vision', label: 'Visão' },
   { value: 'speech', label: 'Fala' },
+  { value: 'unfiltered', label: 'Sem filtro (18+)' },
   { value: 'installed', label: 'Instalados' },
 ];
 
@@ -208,6 +210,7 @@ export function ModelHub() {
   const visibleModels = models.filter((model) => {
     if (filter === 'recommended') return model.recommended;
     if (filter === 'image' || filter === 'video' || filter === 'audio' || filter === 'vision' || filter === 'speech') return model.kind === filter;
+    if (filter === 'unfiltered') return model.unfiltered;
     if (filter === 'installed') return model.installed;
     return true;
   });
@@ -315,6 +318,7 @@ export function ModelHub() {
                           <Star className="size-3" aria-hidden="true" /> Recomendado
                         </Badge>
                       ) : null}
+                      {model.unfiltered ? <Badge tone="warning">Sem filtro · 18+</Badge> : null}
                       {model.speed ? (
                         <Badge tone={SPEED_INFO[model.speed].tone}>
                           <Gauge className="size-3" aria-hidden="true" /> {SPEED_INFO[model.speed].label}
@@ -342,6 +346,12 @@ export function ModelHub() {
                     </div>
 
                     <p className="mt-1.5 text-xs leading-relaxed text-muted">{model.description}</p>
+                    {model.unfiltered ? (
+                      <p className="mt-2 rounded-lg border border-warning/25 bg-warning-soft px-2.5 py-1.5 text-[11px] leading-relaxed text-warning">
+                        Modelo da comunidade sem filtro de conteúdo — use com responsabilidade: apenas maiores de 18 anos, conteúdo legal e consentido; não gere
+                        conteúdo com menores ou pessoas reais sem consentimento.
+                      </p>
+                    ) : null}
 
                     {model.recommendation ? (
                       <p className="mt-2 rounded-lg border border-primary/20 bg-primary-soft/60 px-2.5 py-1.5 text-[11px] leading-relaxed text-ink">

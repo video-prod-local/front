@@ -97,6 +97,7 @@ export function ModelStep({
                       </Badge>
                     ) : null}
                     {model.isMock ? <Badge tone="warning">Simulado</Badge> : null}
+                    {model.unfiltered ? <Badge tone="warning">Sem filtro · 18+</Badge> : null}
                     {!model.available ? (
                       <Badge tone="danger">
                         <ImageOff className="size-3" aria-hidden="true" /> Indisponível

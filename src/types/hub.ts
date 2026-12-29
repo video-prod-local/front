@@ -11,6 +11,8 @@ export interface HubModelView {
   status: 'active' | 'preview' | 'disabled';
   tags: string[];
   recommended: boolean;
+  /** Modelo da comunidade sem filtro de conteúdo (badge 18+ no Explorador). */
+  unfiltered: boolean;
   specialties: string[];
   recommendation: string;
   speed: 'fast' | 'medium' | 'slow' | null;

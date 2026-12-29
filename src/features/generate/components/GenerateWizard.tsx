@@ -122,6 +122,7 @@ function ModelDetailsModal({ model, onClose }: { model: CatalogModel | null; onC
             <Badge tone={kindInfo.tone}>{kindInfo.label}</Badge>
             {model.isMock ? <Badge tone="warning">Simulado</Badge> : null}
             {model.recommended ? <Badge tone="primary">Recomendado</Badge> : null}
+            {model.unfiltered ? <Badge tone="warning">Sem filtro · 18+</Badge> : null}
             {model.speed ? (
               <Badge tone="neutral">{model.speed === 'fast' ? 'Rápido' : model.speed === 'slow' ? 'Lento' : 'Médio'}</Badge>
             ) : null}
@@ -285,14 +286,22 @@ export function GenerateWizard({
     if (paramSpecs.has('seed') && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
     const quantization = (draft.advanced.quantization ?? '').trim();
     if (paramSpecs.has('quantization') && quantization !== '') params['quantization'] = quantization;
+    // Dimensões personalizadas de imagem (px) — têm precedência sobre proporção + qualidade.
+    if (kind === 'image' && typeof format.width === 'number' && typeof format.height === 'number' && format.width > 0 && format.height > 0) {
+      params['width'] = format.width;
+      params['height'] = format.height;
+    }
     return params;
   }, [
     isAudio,
+    kind,
     audioSpecs,
     draft.audioParams,
     format.aspectRatio,
     format.resolution,
     format.durationSec,
+    format.width,
+    format.height,
     draft.advanced.steps,
     draft.advanced.seed,
     draft.advanced.quantization,
@@ -333,10 +342,18 @@ export function GenerateWizard({
     if (typeof normalized['durationSec'] === 'number' && normalized['durationSec'] !== format.durationSec) {
       patch.durationSec = normalized['durationSec'];
     }
+    if (kind === 'image' && typeof normalized['width'] === 'number' && typeof normalized['height'] === 'number') {
+      if (format.width !== normalized['width']) patch.width = normalized['width'];
+      if (format.height !== normalized['height']) patch.height = normalized['height'];
+    }
     if (Object.keys(patch).length > 0) {
       setFormat(kind, patch);
       const detail = Object.entries(patch)
-        .map(([key, value]) => `${key === 'durationSec' ? 'duração' : key === 'aspectRatio' ? 'proporção' : 'qualidade'}: ${String(value)}`)
+        .map(([key, value]) => {
+          const label =
+            key === 'durationSec' ? 'duração' : key === 'aspectRatio' ? 'proporção' : key === 'width' ? 'largura' : key === 'height' ? 'altura' : 'qualidade';
+          return `${label}: ${String(value)}`;
+        })
         .join(', ');
       setNotice(plan.warnings.length > 0 ? plan.warnings.join(' ') : `Formato ajustado para este modelo (${detail}).`);
     }
@@ -444,6 +461,10 @@ export function GenerateWizard({
       if (supportsSeed && draft.advanced.seed.trim() !== '') params['seed'] = Number(draft.advanced.seed);
       const quantization = (draft.advanced.quantization ?? '').trim();
       if (quantizationSpec && quantization !== '') params['quantization'] = quantization;
+      if (kind === 'image' && typeof format.width === 'number' && typeof format.height === 'number' && format.width > 0 && format.height > 0) {
+        params['width'] = format.width;
+        params['height'] = format.height;
+      }
     }
     const media = isAudio ? [] : effectiveRoles.map((role) => ({ role, assetId: draft.media[role] as string }));
     // Referências extras analisadas (imagem/vídeo/link) → descrições entram no prompt (a API respeita o limite).

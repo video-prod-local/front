@@ -53,7 +53,12 @@ export function AutotuneCard() {
         }
       />
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <Badge tone="neutral">VRAM orçada: {hardware.vramBudgetGb > 0 ? `${hardware.vramBudgetGb} GB` : 'desconhecida'}</Badge>
+        <Badge tone="neutral">
+          VRAM: {hardware.vramBudgetGb > 0 ? `${hardware.vramBudgetGb} GB` : 'desconhecida'}
+          {hardware.vramBudgetGb > 0
+            ? ` · plano até ${hardware.vramTargetPercent ?? 80}% (${Math.round(hardware.vramBudgetGb * (hardware.vramTargetPercent ?? 80)) / 100} GB)`
+            : ''}
+        </Badge>
         <Badge tone="neutral">RAM: {hardware.ramTotalGb} GB ({hardware.ramAvailGb} GB livres)</Badge>
         <Badge tone="neutral">CPU: {hardware.cpuCores} núcleo(s)</Badge>
         <Badge tone="info">Dispositivo: {hardware.device}</Badge>

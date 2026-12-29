@@ -6,6 +6,9 @@ export interface DraftFormat {
   aspectRatio: string;
   resolution: string;
   durationSec: number;
+  /** Dimensões personalizadas de imagem (px). Ambos presentes = usa width×height no lugar de proporção+qualidade. */
+  width?: number | null;
+  height?: number | null;
 }
 
 /** Referência extra do passo 4 (imagem, vídeo ou link) analisada pelo VLM local. */

@@ -1,6 +1,7 @@
 export interface EngineAutotune {
   hardware: {
     vramBudgetGb: number;
+    vramTargetPercent?: number;
     ramTotalGb: number;
     ramAvailGb: number;
     cpuCores: number;
@@ -36,6 +37,7 @@ export interface EngineStatus {
     modelsDir: string;
     installedModels: string[];
     vramBudgetGb: number;
+    vramTargetPercent?: number;
     contextTokens: number;
     contextDir: string;
     forceTier: string | null;
